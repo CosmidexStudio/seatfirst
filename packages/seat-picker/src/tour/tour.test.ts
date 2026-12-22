@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createPaceWatch, slideOpacity, stopPresence, tourLeg, tourLights, type TourStop } from './tourMath';
+import { createPaceWatch, slideOpacity, stopPresence, tourDrawing, tourLeg, tourLights, tourLit, type TourStop } from './tourMath';
 
 const stops: TourStop[] = [
   { seat: 'H7', slide: ['One'] },
@@ -76,5 +76,24 @@ describe('pace watch', () => {
 
   it('ignores pauses, such as a hidden tab', () => {
     expect(run(1007, 200)).toBe(false);
+  });
+});
+
+describe('the hall as a drawing', () => {
+  const plan: TourStop[] = [{ seat: null, slide: ['One'], lit: ['A1', 'A2', 'A3'] }, { seat: null, slide: null, drawing: true }, { seat: null, slide: ['Two'], lit: ['B1', 'B2'] }];
+
+  it('is the real hall at one stop and only the drawing at the next', () => {
+    expect(tourDrawing(plan, { from: 0, to: 1, t: 0 })).toEqual({ flat: 0, drawn: 0, ink: 0, paper: 0 });
+    expect(tourDrawing(plan, { from: 0, to: 1, t: 1 })).toEqual({ flat: 1, drawn: 1, ink: 1, paper: 1 });
+    expect(tourDrawing(plan, { from: 1, to: 2, t: 0 })).toEqual({ flat: 1, drawn: 1, ink: 1, paper: 1 });
+    expect(tourDrawing(plan, { from: 1, to: 2, t: 1 })).toMatchObject({ flat: 0, ink: 0, paper: 0 });
+  });
+
+  it('lights seats one by one, after the last ones have gone out', () => {
+    expect(tourLit(plan, { from: 0, to: 1, t: 0 })).toEqual(['A1', 'A2', 'A3']);
+    expect(tourLit(plan, { from: 0, to: 1, t: 0.6 })).toEqual([]);
+    expect(tourLit(plan, { from: 1, to: 2, t: 0.45 })).toEqual([]);
+    expect(tourLit(plan, { from: 1, to: 2, t: 0.75 })).toEqual(['B1']);
+    expect(tourLit(plan, { from: 1, to: 2, t: 1 })).toEqual(['B1', 'B2']);
   });
 });

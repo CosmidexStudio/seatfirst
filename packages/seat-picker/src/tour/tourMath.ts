@@ -1,3 +1,5 @@
+import type { Vec3 } from '../types';
+
 /** One stop on a tour of the hall: where you are, and what the room is doing. */
 export interface TourStop {
   /** The seat you sit in, or null for the whole hall from above. */
@@ -8,6 +10,15 @@ export interface TourStop {
   lights?: number;
   /** The trailer plays on the screen here. */
   film?: boolean;
+  /**
+   * Look from one point in the hall to another instead of sitting down. Shares of the room:
+   * x from -0.5 (left wall) to 0.5, y from the floor, z from the screen's wall.
+   */
+  view?: { from: Vec3; at: Vec3; fov?: number };
+  /** The hall lies flat, as its own floor plan, seen from straight above. */
+  drawing?: boolean;
+  /** Seats that light up one after another on the way here, in this order. */
+  lit?: readonly string[];
 }
 
 export interface TourLeg {
@@ -50,6 +61,39 @@ export function tourLights(stops: readonly TourStop[], leg: TourLeg): { house: n
   const house = (a.lights ?? 1) + ((b.lights ?? 1) - (a.lights ?? 1)) * leg.t;
   const film = (a.film ? 1 : 0) + ((b.film ? 1 : 0) - (a.film ? 1 : 0)) * leg.t;
   return { house, film: smooth(clamp01((film - 0.6) / 0.4)) };
+}
+
+/** How far the hall has turned into its floor plan. Everything is 0 in the real hall, and 1 at a drawing stop. */
+export interface TourDrawing {
+  /** How flat the hall lies. */
+  flat: number;
+  /** How much of the plan is drawn, from the screen to the back row. */
+  drawn: number;
+  /** How strong the lines are. */
+  ink: number;
+  /** How much the paper covers the hall. */
+  paper: number;
+}
+
+/**
+ * On the way to a drawing the hall sinks flat while the plan is drawn over it, and the paper comes up last.
+ * On the way back the paper clears first, and the rows rise out of the lines.
+ */
+export function tourDrawing(stops: readonly TourStop[], leg: TourLeg): TourDrawing {
+  const a = stops[leg.from]!.drawing ?? false;
+  const b = stops[leg.to]!.drawing ?? false;
+  if (a && b) return { flat: 1, drawn: 1, ink: 1, paper: 1 };
+  const part = (from: number, to: number) => smooth(clamp01((leg.t - from) / (to - from)));
+  if (b) return { flat: part(0.35, 0.8), drawn: part(0.45, 1), ink: part(0.45, 0.5), paper: part(0.55, 0.9) };
+  if (a) return { flat: 1 - part(0.12, 0.9), drawn: 1, ink: 1 - part(0.15, 0.55), paper: 1 - part(0, 0.35) };
+  return { flat: 0, drawn: 0, ink: 0, paper: 0 };
+}
+
+/** The seats lit partway along a leg: the next stop's come on one by one, once the last stop's have gone out. */
+export function tourLit(stops: readonly TourStop[], leg: TourLeg): readonly string[] {
+  if (leg.t < 0.4) return stops[leg.from]!.lit ?? [];
+  const next = stops[leg.to]!.lit ?? [];
+  return next.slice(0, Math.round(next.length * clamp01((leg.t - 0.5) / 0.45)));
 }
 
 /** Resolutions to fall back to, relative to the first, when the hall draws too slowly. */

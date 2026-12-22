@@ -33,16 +33,16 @@ export function createTourSlide(lines: readonly string[], aspect: number, look: 
     ctx.fillStyle = look.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    const font = (px: number) => `700 ${px}px ${look.font}`;
+    const font = (px: number) => `800 ${px}px ${look.font}`;
     // As large as the screen allows, the same size for every line.
-    let size = Math.round((H * 0.78) / lines.length);
-    ctx.letterSpacing = `${(-0.03 * size).toFixed(1)}px`;
+    let size = Math.round((H * 0.86) / lines.length);
+    ctx.letterSpacing = `${(-0.012 * size).toFixed(1)}px`;
     ctx.font = font(size);
     const widest = Math.max(...lines.map((l) => ctx.measureText(l).width));
     size = Math.round(size * Math.min(1, (W * 0.84) / widest));
-    ctx.letterSpacing = `${(-0.03 * size).toFixed(1)}px`;
+    ctx.letterSpacing = `${(-0.012 * size).toFixed(1)}px`;
     ctx.font = font(size);
-    const leading = size * 0.92;
+    const leading = size * 0.86;
     const top = H / 2 - (leading * (lines.length - 1)) / 2 + size * 0.34;
     lines.forEach((line, i) => ctx.fillText(line, W / 2, top + i * leading));
     texture.needsUpdate = true;

@@ -1,7 +1,7 @@
 'use client';
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import * as THREE from 'three';
 import { ShowScene } from '../pov/Show';
 import { Effects } from '../scene/Effects';
@@ -14,10 +14,11 @@ import { buildHallData } from '../state/hallData';
 import { createPickerStore } from '../state/store';
 import { PALETTES } from '../theme';
 import type { Hall, Seat } from '../types';
+import { createHallDrawing, type HallDrawing } from './drawing';
 import { narrowness } from './frame';
 import { HEAD_TURN, lookAt, newPose, seatPose, type Pose } from './pose';
 import { createTourSlide, type SlideLook } from './slides';
-import { DETAIL_STEPS, createPaceWatch, slideOpacity, tourLeg, tourLights, type TourStop } from './tourMath';
+import { DETAIL_STEPS, createPaceWatch, slideOpacity, tourDrawing, tourLeg, tourLights, tourLit, type TourStop } from './tourMath';
 import { TourShow } from './tourShow';
 
 export interface HallTourProps {
@@ -31,6 +32,8 @@ export interface HallTourProps {
   /** Seats light up under the pointer, and onPick gets the one that is clicked or tapped. */
   pickable?: boolean;
   onPick?: (seat: Seat) => void;
+  /** Color of the paper at a drawing stop. */
+  paper?: string;
   /** The first complete picture is on screen. */
   onReady?: () => void;
   look: SlideLook;
@@ -42,12 +45,13 @@ export interface HallTourProps {
  * with words on the cinema screen. Draws only when something changes, so a page
  * at rest costs nothing.
  */
-export function HallTour({ hall, stops, progress, sit = null, trailerSrc, pickable = false, onPick, onReady, look, className }: HallTourProps) {
+export function HallTour({ hall, stops, progress, sit = null, trailerSrc, pickable = false, onPick, paper = '#1b3d6e', onReady, look, className }: HallTourProps) {
   const palette = PALETTES.dark;
   const data = useMemo(() => buildHallData(hall, palette, 'USD', ' '), [hall, palette]);
   const [store] = useState(() => createPickerStore(1));
   const [reducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [show] = useState(() => new TourShow(trailerSrc, reducedMotion));
+  const hallRef = useRef<THREE.Group>(null);
   const lowEnd = isLowEnd();
   const [detail, setDetail] = useState(0);
   const [sharpest] = useState(() => Math.min(lowEnd ? 1.25 : 1.5, Math.max(1, window.devicePixelRatio || 1)));
@@ -55,18 +59,22 @@ export function HallTour({ hall, stops, progress, sit = null, trailerSrc, pickab
   useEffect(() => () => show.dispose(), [show]);
 
   // The picker's own seats do the pointing and clicking; a click here just means "sit there".
+  // The tour lights seats up the same way, which must never seat anyone.
+  const lightingRef = useRef(false);
   const pick = useRef(onPick);
   useEffect(() => {
-    pick.current = onPick;
-  }, [onPick]);
+    pick.current = pickable ? onPick : undefined;
+  }, [onPick, pickable]);
   useEffect(
     () =>
-      store.subscribe((s) => {
+      store.subscribe((s, before) => {
+        if (lightingRef.current || before.selected.length > 0) return;
         const seat = s.selected[0] && data.seatById.get(s.selected[0]);
-        if (!seat) return;
+        const chosen = pick.current;
+        if (!seat || !chosen) return;
         s.clearSelection();
         s.setFocused(null);
-        pick.current?.(seat);
+        chosen(seat);
       }),
     [store, data],
   );
@@ -85,10 +93,14 @@ export function HallTour({ hall, stops, progress, sit = null, trailerSrc, pickab
           >
             <color attach="background" args={[palette.background]} />
             <fog attach="fog" args={[palette.fog, hall.room.depth * 1.5, hall.room.depth * 4]} />
-            <TourRig show={show} stops={stops} progress={progress} sit={sit} reducedMotion={reducedMotion} onReady={onReady} onSlow={() => setDetail((d) => Math.min(d + 1, DETAIL_STEPS.length - 1))} />
-            <HallScene hall={hall} palette={palette} beam={false} />
-            <TourSlides show={show} stops={stops} progress={progress} look={look} reducedMotion={reducedMotion} />
-            <ShowScene show={show} />
+            <TourRig hallRef={hallRef} lightingRef={lightingRef} show={show} stops={stops} progress={progress} sit={sit} reducedMotion={reducedMotion} onReady={onReady} onSlow={() => setDetail((d) => Math.min(d + 1, DETAIL_STEPS.length - 1))} />
+            {/* Sinks flat when the hall becomes a drawing. */}
+            <group ref={hallRef}>
+              <HallScene hall={hall} palette={palette} beam={false} />
+              <TourSlides show={show} stops={stops} progress={progress} look={look} reducedMotion={reducedMotion} />
+              <ShowScene show={show} />
+            </group>
+            {stops.some((s) => s.drawing) && <Drawing hallRef={hallRef} stops={stops} progress={progress} paper={paper} reducedMotion={reducedMotion} />}
             {/* The effects size their buffers once, so a new resolution needs new ones. */}
             {!lowEnd && <Effects key={detail} />}
           </Canvas>
@@ -104,9 +116,37 @@ const ease = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2
 function abovePose(hall: Hall, aspect: number): Pose {
   const { width, height, depth } = hall.room;
   const narrow = narrowness(aspect);
-  const target = new THREE.Vector3(0, THREE.MathUtils.lerp(1.1, -1.5, narrow), depth * 0.42);
+  const target = new THREE.Vector3(0, THREE.MathUtils.lerp(1.9, -1.5, narrow), depth * 0.42);
   const position = new THREE.Vector3(width * 0.16, height * 1.7, depth * 1.3).sub(target).multiplyScalar(THREE.MathUtils.lerp(1, 1.75, narrow)).add(target);
   return { position, quaternion: lookAt(position, target), fov: 42 };
+}
+
+/** Looking from one place in the hall to another. Tall windows step back, so as much of the hall fits. */
+function viewPose(hall: Hall, view: NonNullable<TourStop['view']>, aspect: number): Pose {
+  const { width, height, depth } = hall.room;
+  const place = ([x, y, z]: readonly [number, number, number]) => new THREE.Vector3(x * width, y * height, z * depth);
+  const target = place(view.at);
+  const narrow = narrowness(aspect);
+  const position = place(view.from);
+  // A tall window has no room beside the screen, so it looks straight at it.
+  target.x = THREE.MathUtils.lerp(target.x, (position.x * target.z) / position.z, narrow);
+  position.sub(target).multiplyScalar(THREE.MathUtils.lerp(1, 1.9, narrow)).add(target);
+  target.y -= 1.6 * narrow;
+  return { position, quaternion: lookAt(position, target), fov: view.fov ?? 45 };
+}
+
+const PLAN_FOV = 24;
+
+/** Straight above the floor plan: beside the words on a wide window, over them on a tall one. */
+function planPose(hall: Hall, aspect: number): Pose {
+  const { width, depth } = hall.room;
+  const above = narrowness(aspect) > 0.5;
+  // How much of the floor the window covers, top to bottom.
+  const covers = above ? Math.max((depth + 3.4) / 0.36, (width + 4.5) / aspect) : depth + 9.5;
+  const y = covers / 2 / Math.tan(THREE.MathUtils.degToRad(PLAN_FOV / 2));
+  const x = above ? 0 : -covers * aspect * 0.21;
+  const z = above ? covers * 0.36 - 2 : depth / 2 - 0.3;
+  return { position: new THREE.Vector3(x, y, z), quaternion: new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2), fov: PLAN_FOV };
 }
 
 const _via = new THREE.Vector3();
@@ -127,7 +167,24 @@ function between(a: Pose, b: Pose, t: number, out: Pose): Pose {
   return out;
 }
 
+const _from = new THREE.Vector3();
+const _to = new THREE.Vector3();
+const _now = new THREE.Vector3();
+const _fix = new THREE.Quaternion();
+/** Where a point is, as a direction from the camera. */
+const seenFrom = (pose: Pose, point: THREE.Vector3, out: THREE.Vector3) => out.copy(point).sub(pose.position).normalize().applyQuaternion(_fix.copy(pose.quaternion).invert());
+
+/** Turns the camera so a point goes straight from where it is in one view to where it is in the other. The way up to a floor plan is long enough to lose the hall otherwise. */
+function keepInView(point: THREE.Vector3, a: Pose, b: Pose, t: number, pose: Pose) {
+  const wanted = seenFrom(a, point, _from).lerp(seenFrom(b, point, _to), t).normalize();
+  seenFrom(pose, point, _now);
+  pose.quaternion.multiply(_fix.setFromUnitVectors(wanted, _now));
+}
+
 interface RigProps {
+  hallRef: RefObject<THREE.Group | null>;
+  /** True while the tour itself is lighting seats up, so that is not taken for a click. */
+  lightingRef: RefObject<boolean>;
   show: TourShow;
   stops: readonly TourStop[];
   progress: () => number;
@@ -138,8 +195,10 @@ interface RigProps {
   onSlow: () => void;
 }
 
+const NONE: readonly string[] = [];
+
 /** Moves the camera, sets the lights and the film, and asks for the next frame while anything is still moving. */
-function TourRig({ show, stops, progress, sit, reducedMotion, onReady, onSlow }: RigProps) {
+function TourRig({ lightingRef, show, stops, progress, sit, reducedMotion, onReady, onSlow }: RigProps) {
   const { hall, seatById } = useHallData();
   const store = usePickerStore();
   const invalidate = useThree((s) => s.invalidate);
@@ -148,6 +207,8 @@ function TourRig({ show, stops, progress, sit, reducedMotion, onReady, onSlow }:
   const poses = useMemo(
     () =>
       stops.map((stop) => {
+        if (stop.drawing) return planPose(hall, aspect);
+        if (stop.view) return viewPose(hall, stop.view, aspect);
         const seat = stop.seat ? seatById.get(stop.seat) : undefined;
         return seat ? seatPose(hall, seat, aspect) : abovePose(hall, aspect);
       }),
@@ -200,9 +261,11 @@ function TourRig({ show, stops, progress, sit, reducedMotion, onReady, onSlow }:
     ready.current = onReady;
   }, [onReady]);
 
+  const litCount = useRef(0);
   const pace = useRef(createPaceWatch());
   const wasMoving = useRef(false);
   const goalPose = useRef<Pose>(newPose());
+  const middle = useMemo(() => new THREE.Vector3(0, 0, hall.room.depth * 0.45), [hall]);
   const turn = useMemo(() => new THREE.Quaternion(), []);
   const euler = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
   useFrame(({ camera }, rawDelta) => {
@@ -223,6 +286,7 @@ function TourRig({ show, stops, progress, sit, reducedMotion, onReady, onSlow }:
       goal.fov = chosen.fov;
     } else {
       between(poses[leg.from]!, poses[leg.to]!, leg.t, goal);
+      if (stops[leg.from]!.drawing || stops[leg.to]!.drawing) keepInView(middle, poses[leg.from]!, poses[leg.to]!, leg.t, goal);
     }
 
     const pose = base.current;
@@ -242,7 +306,10 @@ function TourRig({ show, stops, progress, sit, reducedMotion, onReady, onSlow }:
     h.x = THREE.MathUtils.damp(h.x, h.toX, 4, delta);
     h.y = THREE.MathUtils.damp(h.y, h.toY, 4, delta);
     if (Math.abs(h.x - h.toX) + Math.abs(h.y - h.toY) > 0.002) moving = true;
-    turn.setFromEuler(euler.set(-h.y * HEAD_TURN.pitch, -h.x * HEAD_TURN.yaw, 0));
+    // Seen from outside the seats, a turn moves everything at once, so it is smaller; a drawing lies still.
+    const stopTurn = (i: number) => (stops[i]!.drawing ? 0 : stops[i]!.seat ? 1 : 0.4);
+    const amount = chosen ? 1 : THREE.MathUtils.lerp(stopTurn(leg.from), stopTurn(leg.to), leg.t);
+    turn.setFromEuler(euler.set(-h.y * HEAD_TURN.pitch * amount, -h.x * HEAD_TURN.yaw * amount, 0));
 
     camera.position.copy(pose.position);
     camera.quaternion.copy(pose.quaternion).multiply(turn);
@@ -250,6 +317,14 @@ function TourRig({ show, stops, progress, sit, reducedMotion, onReady, onSlow }:
     if (Math.abs(lens.fov - pose.fov) > 0.001) {
       lens.fov = pose.fov;
       lens.updateProjectionMatrix();
+    }
+
+    const lit = chosen ? NONE : tourLit(stops, leg);
+    if (lit.length !== litCount.current) {
+      litCount.current = lit.length;
+      lightingRef.current = true;
+      store.setState({ selected: [...lit] });
+      lightingRef.current = false;
     }
 
     const lights = tourLights(stops, leg);
@@ -272,6 +347,40 @@ function TourRig({ show, stops, progress, sit, reducedMotion, onReady, onSlow }:
   return null;
 }
 
+/** The hall's floor plan: lays the hall flat, draws the lines over it and brings up the paper. */
+function Drawing({ hallRef, stops, progress, paper, reducedMotion }: Pick<RigProps, 'hallRef' | 'stops' | 'progress' | 'reducedMotion'> & { paper: string }) {
+  const { hall } = useHallData();
+  const drawing = useMemo(() => createHallDrawing(hall, '"Instrument Sans Variable", sans-serif'), [hall]);
+  useEffect(() => () => drawing.dispose(), [drawing]);
+  const sheet = useRef<THREE.Mesh>(null);
+  const lines = useRef<HallDrawing['mesh']>(null);
+  const at = useRef<number | null>(null);
+  useFrame((_, delta) => {
+    const wanted = progress();
+    at.current = reducedMotion ? wanted : THREE.MathUtils.damp(at.current ?? wanted, wanted, 9, Math.min(delta, 1 / 20));
+    const d = tourDrawing(stops, tourLeg(at.current, stops.length, reducedMotion));
+    if (hallRef.current) hallRef.current.scale.y = Math.max(0.002, 1 - d.flat);
+    if (lines.current) {
+      lines.current.visible = d.ink > 0.001;
+      lines.current.material.uniforms.drawn!.value = d.drawn;
+      lines.current.material.uniforms.ink!.value = d.ink;
+    }
+    if (sheet.current) {
+      sheet.current.visible = d.paper > 0.001;
+      (sheet.current.material as THREE.MeshBasicMaterial).opacity = d.paper;
+    }
+  }, -1);
+  return (
+    <group>
+      <mesh ref={sheet} rotation-x={-Math.PI / 2} position={[0, 0, hall.room.depth / 2]} renderOrder={20} visible={false}>
+        <planeGeometry args={[400, 400]} />
+        <meshBasicMaterial color={paper} transparent opacity={0} depthTest={false} depthWrite={false} toneMapped={false} fog={false} />
+      </mesh>
+      <primitive ref={lines} object={drawing.mesh} />
+    </group>
+  );
+}
+
 /** Light a full screen of slide throws into the room. */
 const SLIDE_LIGHT = 6;
 
@@ -291,7 +400,7 @@ function TourSlides({ show, stops, progress, look, reducedMotion }: Pick<RigProp
   );
   useEffect(() => {
     let live = true;
-    void document.fonts?.load(`700 100px ${look.font}`).then(() => {
+    void document.fonts?.load(`800 100px ${look.font}`).then(() => {
       if (!live) return;
       for (const s of slides) s?.draw();
       invalidate();
