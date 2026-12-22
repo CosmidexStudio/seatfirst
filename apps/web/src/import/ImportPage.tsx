@@ -153,7 +153,7 @@ function StartScreen({ onOpen, sample }: { onOpen: (w: Workspace) => void; sampl
           <article className="frame p-6">
             <BlueprintMark />
             <h2 className="mt-4 heading text-3xl">From a CAD floor plan</h2>
-            <p className="mt-2 text-usher">
+            <p className="mt-3 text-usher">
               A DXF file from AutoCAD, Revit, ArchiCAD, Vectorworks or any CAD program. Seats are read from the seat blocks, at their real size
               and angle, with the row letters and the screen if they’re drawn.
             </p>
@@ -173,7 +173,7 @@ function StartScreen({ onOpen, sample }: { onOpen: (w: Workspace) => void; sampl
           <article className="frame p-6">
             <GridMark />
             <h2 className="mt-4 heading text-3xl">From a seat plan</h2>
-            <p className="mt-2 text-usher">
+            <p className="mt-3 text-usher">
               Type the rows as letters, or open a seat list (CSV or JSON) exported from a ticketing system: row, seat, and optionally type,
               status and price.
             </p>
@@ -495,7 +495,7 @@ function Editor({ initial, onClose }: { initial: Workspace; onClose: () => void 
           <Logo />
         </Link>
         <div className="min-w-0 flex-1">
-          <h1 tabIndex={-1} className="truncate font-display text-2xl font-semibold text-screen outline-none">
+          <h1 tabIndex={-1} className="truncate text-lg leading-tight font-semibold text-screen outline-none">
             {settings.name || 'Imported hall'}
           </h1>
           <p className="text-xs text-usher" aria-live="polite">

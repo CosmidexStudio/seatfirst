@@ -9,9 +9,8 @@
  */
 @theme {
   /* Fonts */
-  --font-display: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', system-ui, sans-serif;
-  /* Film titles: on posters and on the cinema screen. */
-  --font-marquee: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  /* Film-poster lettering: for anything said large, from the cinema screen to a page's title. Small headings use the text face. */
+  --font-display: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
   --font-sans: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
   /* The house: page, raised surfaces, hairlines (a touch warm, like a dark auditorium) */

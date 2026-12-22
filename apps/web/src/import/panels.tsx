@@ -9,7 +9,7 @@ export function Section({ title, children, aside }: { title: string; children: R
   return (
     <section className="border-b border-seam px-4 py-4">
       <div className="mb-3 flex items-baseline justify-between gap-3">
-        <h2 className="font-display text-lg font-semibold tracking-[-0.03em] text-screen">{title}</h2>
+        <h2 className="text-base font-semibold text-screen">{title}</h2>
         {aside}
       </div>
       {children}

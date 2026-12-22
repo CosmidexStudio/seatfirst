@@ -64,8 +64,8 @@ function Halls({ movieId, date }: { movieId: string; date: string }) {
       {halls.map((key) => (
         <li key={key} className="grid gap-x-10 gap-y-6 border-t border-white/10 py-8 md:grid-cols-[15rem_1fr] md:py-10">
           <div>
-            <h3 className="font-display text-xl font-semibold tracking-[-0.02em] text-screen">{hallTitle(key)}</h3>
-            <p className="mt-1 text-[0.9375rem] text-usher">{hallFeatures[key]}</p>
+            <h3 className="font-display text-3xl leading-none font-extrabold text-screen">{hallTitle(key)}</h3>
+            <p className="mt-2 text-[0.9375rem] text-usher">{hallFeatures[key]}</p>
           </div>
           <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5">
             {shows

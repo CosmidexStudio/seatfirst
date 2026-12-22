@@ -1,5 +1,5 @@
 // Writes public/media/films/<film id>.svg: a wide still for each of the demo's invented films, the shape of a
-// cinema screen (2.39:1), without words. The posters are drawn by components/Poster.tsx.
+// cinema screen (2.39:1), without words.
 // Run: node apps/web/scripts/make-film-stills.mjs
 import { mkdirSync, writeFileSync } from 'node:fs';
 

@@ -1,15 +1,7 @@
 /**
- * The demo's films. Every title, story and poster is invented for Seatfirst;
+ * The demo's films. Every title, story and picture is invented for Seatfirst;
  * none of them is a real film.
  */
-
-export type PosterMotif = 'lanterns' | 'waves' | 'bloom' | 'orbits' | 'road' | 'orchard';
-
-export interface Poster {
-  motif: PosterMotif;
-  /** Background, a deeper or lighter second tone, the accent, and the title color. */
-  colors: { ground: string; depth: string; accent: string; ink: string };
-}
 
 /** How the film's wide still (public/media/films/<id>.svg) carries its title on a cinema screen. */
 export interface Still {
@@ -29,7 +21,6 @@ export interface Movie {
   genres: string[];
   runtime: number;
   certificate: 'G' | 'PG' | 'PG-13' | 'R';
-  poster: Poster;
   still: Still;
 }
 
@@ -43,7 +34,6 @@ export const movies: readonly Movie[] = [
     genres: ['Fantasy', 'Adventure'],
     runtime: 118,
     certificate: 'PG',
-    poster: { motif: 'lanterns', colors: { ground: '#0d2630', depth: '#163b47', accent: '#f2a541', ink: '#fdf1d6' } },
     still: { title: ['Lanternfall'], place: { x: 0.5, y: 0.44, size: 0.15 }, ink: '#fff3d9', glow: '#d98a3c' },
   },
   {
@@ -55,7 +45,6 @@ export const movies: readonly Movie[] = [
     genres: ['Mystery', 'Thriller'],
     runtime: 104,
     certificate: 'PG-13',
-    poster: { motif: 'waves', colors: { ground: '#18283a', depth: '#2c4459', accent: '#e2523f', ink: '#e9f0f5' } },
     still: { title: ['Low tide at', 'Marrow Bay'], place: { x: 0.68, y: 0.3, size: 0.094 }, ink: '#f1f6f9', glow: '#7fa6c4' },
   },
   {
@@ -67,7 +56,6 @@ export const movies: readonly Movie[] = [
     genres: ['Science fiction'],
     runtime: 127,
     certificate: 'PG-13',
-    poster: { motif: 'bloom', colors: { ground: '#130d26', depth: '#26164a', accent: '#ff4fa3', ink: '#7ff3ff' } },
     still: { title: ['Static', 'Bloom'], place: { x: 0.27, y: 0.31, size: 0.115 }, ink: '#c9faff', glow: '#c545b8' },
   },
   {
@@ -79,7 +67,6 @@ export const movies: readonly Movie[] = [
     genres: ['Animation', 'Family'],
     runtime: 96,
     certificate: 'G',
-    poster: { motif: 'orbits', colors: { ground: '#f1e3c4', depth: '#e4cfa3', accent: '#ef6f52', ink: '#22305c' } },
     still: { title: ['Paper', 'satellites'], place: { x: 0.36, y: 0.31, size: 0.108 }, ink: '#22305c', glow: '#ffdc9c' },
   },
   {
@@ -91,7 +78,6 @@ export const movies: readonly Movie[] = [
     genres: ['Action', 'Thriller'],
     runtime: 112,
     certificate: 'R',
-    poster: { motif: 'road', colors: { ground: '#0a0e1c', depth: '#1a2036', accent: '#ffd23f', ink: '#ffffff' } },
     still: { title: ['Nine miles of night'], place: { x: 0.5, y: 0.3, size: 0.115 }, ink: '#ffffff', glow: '#5a6fc0' },
   },
   {
@@ -103,7 +89,6 @@ export const movies: readonly Movie[] = [
     genres: ['Drama'],
     runtime: 121,
     certificate: 'PG-13',
-    poster: { motif: 'orchard', colors: { ground: '#1d301e', depth: '#f2b087', accent: '#d9463a', ink: '#f7ead3' } },
     still: { title: ['The quiet', 'orchard'], place: { x: 0.31, y: 0.31, size: 0.108 }, ink: '#fff5e2', glow: '#f0a06a' },
   },
 ];

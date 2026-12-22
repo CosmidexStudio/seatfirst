@@ -34,7 +34,7 @@ export function ConfirmationPage({ reference }: { reference: string }) {
       <article aria-label={`Ticket ${booking.reference}`} className="mt-8 grid overflow-hidden rounded-2xl md:mt-12 lg:grid-cols-[1fr_25rem]">
         <YourSeats showtime={showtime} seats={booking.seats} className="rounded-none max-lg:order-last" />
         <div className="flex flex-col bg-screen p-6 text-auditorium sm:p-9">
-          <h2 className="font-display text-3xl leading-none font-bold tracking-[-0.03em] sm:text-4xl">{showtime.movie.title}</h2>
+          <h2 className="font-display text-5xl leading-[0.88] font-extrabold sm:text-6xl">{showtime.movie.title}</h2>
           <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5">
             <TicketField label="Seats" wide>
               {describeSeats(booking.seats)}
@@ -56,10 +56,10 @@ export function ConfirmationPage({ reference }: { reference: string }) {
 
       <section aria-labelledby="share-title" className="mt-16 grid gap-x-16 gap-y-6 md:mt-24 lg:grid-cols-[1fr_25rem] lg:items-end">
         <div>
-          <h2 id="share-title" className="font-display text-3xl font-semibold tracking-[-0.03em] text-screen sm:text-4xl">
+          <h2 id="share-title" className="font-display text-5xl leading-[0.9] font-extrabold text-screen sm:text-6xl">
             Show friends where you’ll sit
           </h2>
-          <p className="mt-3 max-w-[56ch] text-lg leading-relaxed text-usher">
+          <p className="mt-5 max-w-[56ch] text-lg leading-relaxed text-usher">
             The link opens the hall in 3D from row {middle.row}, seat {middle.number}, so they can see your view before
             they come.
           </p>

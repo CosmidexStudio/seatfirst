@@ -64,10 +64,10 @@ function OrderSummary({ selection, left, onPaid }: { selection: Selection; left:
         <YourSeats showtime={showtime} seats={selection.seats} className="max-lg:order-last" />
 
         <section aria-labelledby="order-title">
-          <h2 id="order-title" className="font-display text-3xl leading-tight font-semibold tracking-[-0.03em] text-screen">
+          <h2 id="order-title" className="font-display text-5xl leading-[0.9] font-extrabold text-screen">
             {showtime.movie.title}
           </h2>
-          <p className="mt-2 text-usher">
+          <p className="mt-4 text-usher">
             {formatLongDay(showtime.date)} at {formatTime(showtime.time)}
           </p>
           <p className="text-usher">{hallTitle(showtime.hallKey)}, Lumen Picture House</p>

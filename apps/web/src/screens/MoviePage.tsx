@@ -10,7 +10,7 @@ export function MoviePage({ movie }: { movie: Movie }) {
       <article>
         {/* The film's picture across the window, sinking into the dark where the words start. */}
         <div className="relative overflow-hidden">
-          <FilmStill movie={movie} titled={false} className="h-[22rem] w-full sm:h-[min(38rem,68vh)]" />
+          <FilmStill movie={movie} titled={false} className="h-[22rem] w-full [mask-image:linear-gradient(to_top,transparent_2%,black_40%)] sm:h-[min(38rem,68vh)]" />
           <div className="absolute inset-0 bg-[linear-gradient(to_top,var(--color-auditorium)_2%,rgb(7_5_5/0.55)_34%,transparent_70%)]" aria-hidden="true" />
         </div>
 
@@ -31,10 +31,10 @@ export function MoviePage({ movie }: { movie: Movie }) {
       </article>
 
       <section aria-labelledby="showtimes-title" className="mx-auto w-full max-w-[96rem] px-5 pt-20 pb-28 sm:px-10 md:pt-28">
-        <h2 id="showtimes-title" className="font-display text-3xl font-semibold tracking-[-0.03em] text-screen sm:text-4xl">
+        <h2 id="showtimes-title" className="font-display text-5xl leading-[0.9] font-extrabold text-screen sm:text-6xl">
           Pick a showing
         </h2>
-        <p className="mt-2 text-usher">Every seat still free is red.</p>
+        <p className="mt-4 text-usher">Every seat still free is red.</p>
         <Showtimes movieId={movie.id} />
       </section>
     </PageShell>

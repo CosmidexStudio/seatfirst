@@ -17,7 +17,7 @@ export function Logo({ compact = false }: { compact?: boolean }) {
         <path d="M7.5 20.5h17v4.2h-17z" fill="#8f1028" />
       </svg>
       {!compact && (
-        <span className="font-display text-[1.35rem] font-bold tracking-[-0.04em] text-screen [font-stretch:90%]">Seatfirst</span>
+        <span className="font-display text-[1.75rem] leading-none font-extrabold tracking-[-0.005em] text-screen">Seatfirst</span>
       )}
     </span>
   );

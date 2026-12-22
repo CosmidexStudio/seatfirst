@@ -42,7 +42,7 @@ export function DemoPage() {
                     />
                   </div>
                   <div className="mt-5 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1">
-                    <h3 className="font-display text-2xl font-semibold tracking-[-0.03em] text-screen">{name}</h3>
+                    <h3 className="font-display text-4xl leading-none font-extrabold text-screen">{name}</h3>
                     <p className="text-usher">
                       {sampleHalls[i]!.seats.length} seats, {screen.width} m screen
                     </p>

@@ -1,8 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { PageChange } from '../components/PageChange';
-// Bricolage with all its axes: weight, width and optical size.
-import '@fontsource-variable/bricolage-grotesque/standard.css';
 import '@fontsource-variable/instrument-sans';
 import '@fontsource-variable/big-shoulders-display';
 import '../styles/index.css';

@@ -82,7 +82,7 @@ export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
               <BackIcon />
             </Link>
             <div className="min-w-0 flex-1">
-              <h1 tabIndex={-1} className="truncate font-display text-2xl leading-tight font-semibold tracking-[-0.03em] text-screen outline-none sm:text-3xl">
+              <h1 tabIndex={-1} className="truncate font-display text-3xl leading-none font-extrabold text-screen outline-none sm:text-3xl">
                 {showtime.movie.title}
               </h1>
               <p className="truncate text-sm text-usher">

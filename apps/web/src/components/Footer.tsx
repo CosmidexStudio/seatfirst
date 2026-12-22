@@ -31,7 +31,7 @@ export function Footer({ full = false }: { full?: boolean }) {
     return (
       <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-white/[0.06] bg-auditorium px-4 py-2.5 text-xs text-usher sm:px-6">
         <p>
-          <span className="font-display text-sm font-semibold tracking-[-0.03em] text-screen">Seatfirst</span> by Cosmidex Studio
+          <span className="text-sm font-semibold text-screen">Seatfirst</span> by Cosmidex Studio
         </p>
         <Credits />
       </footer>

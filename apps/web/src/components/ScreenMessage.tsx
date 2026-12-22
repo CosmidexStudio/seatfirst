@@ -11,7 +11,7 @@ export function ScreenMessage({ title, children, href, action }: { title: string
           {/* The light it throws into the hall. */}
           <div className="absolute inset-x-[4%] top-[20%] h-full rounded-full bg-projector/25 blur-[90px]" aria-hidden="true" />
           <div className="@container relative grid aspect-[2.39] place-items-center rounded-[3px] bg-[radial-gradient(90%_110%_at_50%_45%,#fffaf0,#f4e2c0)] px-[8%]">
-            <h1 tabIndex={-1} className="font-display text-[clamp(1.5rem,8cqw,4.5rem)] leading-[0.95] font-bold tracking-[-0.035em] text-auditorium outline-none">
+            <h1 tabIndex={-1} className="font-display text-[clamp(2.5rem,15cqw,8.5rem)] leading-[0.86] font-extrabold tracking-[-0.012em] text-auditorium outline-none">
               {title}
             </h1>
           </div>

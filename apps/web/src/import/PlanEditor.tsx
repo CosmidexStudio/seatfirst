@@ -188,7 +188,7 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
               strokeLinecap="round"
               vectorEffect="non-scaling-stroke"
             />
-            <text x={0} y={screen.z - 0.35} textAnchor="middle" fontSize={0.42} fill="#eef0f7" className="font-display tracking-[-0.03em]">
+            <text x={0} y={screen.z - 0.35} textAnchor="middle" fontSize={0.42} fill="#eef0f7" className="font-sans">
               Screen
             </text>
           </g>
@@ -262,7 +262,7 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
               dominantBaseline="middle"
               fontSize={0.38}
               fill="#9b96b4"
-              className="font-display"
+              className="font-sans"
             >
               {row.label}
             </text>

@@ -76,12 +76,12 @@
 
   /* Headings within a page. */
   .heading {
-    @apply font-display font-semibold tracking-[-0.03em] text-screen;
+    @apply font-display text-4xl leading-[0.95] font-extrabold tracking-[-0.01em] text-screen;
   }
 
   /* The large headings: white, heavy and close, like the words on the home page's screen. */
   .title {
-    @apply font-display text-[clamp(2.5rem,6vw,5.5rem)] leading-[0.92] font-bold tracking-[-0.035em] text-screen;
+    @apply font-display text-[clamp(3.5rem,9vw,8.5rem)] leading-[0.86] font-extrabold tracking-[-0.012em] text-screen;
   }
 
   /* A raised panel. */
@@ -125,6 +125,22 @@
   }
 }
 
+/*
+ * The page stays at the top until the hall is ready. In CSS, so it holds from the
+ * first paint; the animation ends, so it never holds for good without scripts.
+ */
+html:has([data-waiting='true']) {
+  scrollbar-gutter: stable;
+  animation: hold-page 12s step-end;
+}
+
+@keyframes hold-page {
+  from,
+  to {
+    overflow: hidden;
+  }
+}
+
 @keyframes house-loading {
   from {
     transform: translateY(-48%);
@@ -142,6 +158,17 @@
 @media (prefers-reduced-motion: no-preference) {
   html[data-navigated] main {
     animation: page-in 0.55s var(--ease-out-soft) backwards;
+  }
+}
+
+/* The arrow that says a page moves. */
+@keyframes move-on {
+  0%,
+  100% {
+    transform: translateY(-4px);
+  }
+  50% {
+    transform: translateY(5px);
   }
 }
 

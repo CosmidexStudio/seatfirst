@@ -19,7 +19,7 @@ export function HallCard({ hall, number }: HallCardProps) {
 
   return (
     <section aria-label={`About ${hall.name}`} className="max-w-xs">
-      <h2 className="font-display text-xl leading-tight font-semibold tracking-[-0.02em] text-screen">{hall.theaterName}</h2>
+      <h2 className="text-lg leading-tight font-semibold text-screen">{hall.theaterName}</h2>
       <p className="mt-0.5 text-sm text-screen">
         <span className="font-semibold tabular-nums">{free}</span>
         <span className="text-usher"> of {hall.seats.length} seats free</span>

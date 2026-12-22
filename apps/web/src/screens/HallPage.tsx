@@ -44,7 +44,7 @@ function SavedHall({ hallId }: { hallId: string }) {
             <BackIcon />
           </Link>
           <div className="min-w-0">
-            <h1 tabIndex={-1} className="truncate font-display text-2xl font-semibold text-screen outline-none">
+            <h1 tabIndex={-1} className="truncate font-display text-3xl leading-none font-extrabold text-screen outline-none">
               {hall.name}
             </h1>
             <p className="truncate text-xs text-usher">Imported hall, {hall.seats.length} seats. Seats picked here aren’t booked.</p>
