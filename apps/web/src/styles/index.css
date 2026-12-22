@@ -1,0 +1,153 @@
+@import 'tailwindcss';
+@import './theme.css';
+
+/* The fonts themselves are imported in app/layout.tsx. */
+
+/* The projector's light as a fill, with variants (hover:bg-light, max-lg:bg-light). */
+@utility bg-light {
+  background-image: var(--gradient-light);
+}
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+
+  html {
+    color-scheme: dark;
+    accent-color: var(--color-gold);
+  }
+
+  body {
+    @apply bg-auditorium font-sans text-screen antialiased;
+    font-feature-settings: 'ss01', 'cv11';
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-optical-sizing: auto;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  ::selection {
+    @apply bg-gold text-gold-ink;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-gold;
+  }
+}
+
+@layer components {
+  /* Buttons. Primary is gold, like the lit screen: the one thing on a page to press. */
+  .btn {
+    @apply relative inline-flex h-11 items-center justify-center gap-2 rounded-full px-5 text-[0.9375rem] font-semibold whitespace-nowrap transition-[box-shadow,background-color,color,filter] duration-200 select-none active:translate-y-px disabled:pointer-events-none disabled:opacity-40;
+  }
+
+  .btn-sm {
+    @apply h-9 px-4 text-sm;
+  }
+
+  .btn-lg {
+    @apply h-13 px-7 text-base;
+  }
+
+  .btn-primary {
+    @apply bg-gold text-gold-ink hover:bg-gold-light;
+  }
+
+  .btn-secondary {
+    @apply bg-white/[0.05] text-screen backdrop-blur-md hover:bg-white/[0.1];
+    box-shadow:
+      inset 0 0 0 1px rgb(255 255 255 / 0.14),
+      inset 0 1px 0 rgb(255 255 255 / 0.08);
+  }
+
+  /* Small grey label over a value: plain sentence case, never shouted. */
+  .label {
+    @apply text-[0.8125rem] font-medium text-usher;
+  }
+
+  /* Headings within a page. */
+  .heading {
+    @apply font-display font-semibold tracking-[-0.03em] text-screen;
+  }
+
+  /* The large headings: white, heavy and close, like the words on the home page's screen. */
+  .title {
+    @apply font-display text-[clamp(2.5rem,6vw,5.5rem)] leading-[0.92] font-bold tracking-[-0.035em] text-screen;
+  }
+
+  /* A raised panel. */
+  .frame {
+    @apply relative rounded-2xl bg-white/[0.045];
+  }
+}
+
+/*
+ * The home page's hall while it loads: dimmed below the screen, with a band of
+ * light passing from the screen to the back row. Only a transform moves, so it
+ * keeps going while the page is busy building the hall.
+ */
+.house-loading {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 30%, #000 44%);
+  mask-image: linear-gradient(to bottom, transparent 30%, #000 44%);
+}
+
+.house-loading[data-loading='true'] {
+  opacity: 1;
+  transition: none;
+}
+
+.house-loading > div {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 300%;
+  background: linear-gradient(to bottom, rgb(7 5 5 / 0.82) 43%, rgb(7 5 5 / 0) 50%, rgb(7 5 5 / 0.82) 57%);
+  transform: translateY(-50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .house-loading[data-loading='true'] > div {
+    animation: house-loading 2.2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+}
+
+@keyframes house-loading {
+  from {
+    transform: translateY(-48%);
+  }
+  to {
+    transform: translateY(-6%);
+  }
+}
+
+/*
+ * Changing pages: the new page comes up out of the dark, like house lights. The
+ * header stays put. components/PageChange.tsx sets data-navigated, so a first
+ * load isn't held back by it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-navigated] main {
+    animation: page-in 0.55s var(--ease-out-soft) backwards;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}

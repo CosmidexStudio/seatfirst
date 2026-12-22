@@ -1,0 +1,31 @@
+{
+  "name": "@seatfirst/web",
+  "private": true,
+  "version": "0.1.0",
+  "description": "The Seatfirst website: the product page, the demo cinema and the hall importer.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev --port 5173",
+    "build": "next build",
+    "start": "next start --port 4173",
+    "typecheck": "next typegen && tsc --noEmit"
+  },
+  "dependencies": {
+    "@fontsource-variable/big-shoulders-display": "^5.3.1",
+    "@fontsource-variable/bricolage-grotesque": "^5.3.2",
+    "@fontsource-variable/instrument-sans": "^5.3.1",
+    "@seatfirst/seat-picker": "0.1.0",
+    "next": "^16.5.3",
+    "react": "~19.3.1",
+    "react-dom": "~19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "~6.0.3"
+  }
+}

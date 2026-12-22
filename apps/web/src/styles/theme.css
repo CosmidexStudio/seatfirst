@@ -1,0 +1,48 @@
+/*
+ * Seatfirst brand theme (by Comidex Studio): "Marquee gold".
+ * The single place for brand colors and fonts. Tailwind v4 turns every token
+ * below into utilities (e.g. --color-gold -> text-gold, bg-gold).
+ *
+ * A cinema with the lights down: a warm black house, red seats, white words
+ * and gold for what you press and for the seats you chose. The gold gradient
+ * (--gradient-light) is only for the small light beside held seats.
+ */
+@theme {
+  /* Fonts */
+  --font-display: 'Bricolage Grotesque Variable', 'Instrument Sans Variable', system-ui, sans-serif;
+  /* Film titles: on posters and on the cinema screen. */
+  --font-marquee: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  --font-sans: 'Instrument Sans Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* The house: page, raised surfaces, hairlines (a touch warm, like a dark auditorium) */
+  --color-auditorium: #070505;
+  --color-stage: #0f0b0b;
+  --color-upholstery: #171110;
+  --color-seam: #2f2623;
+
+  /* Text */
+  --color-screen: #f7f3ec;
+  --color-usher: #b1a79d;
+
+  /* Marquee gold and brass */
+  --color-gold: #f6c453;
+  --color-gold-light: #ffe08a;
+  --color-gold-ink: #1d1404;
+  --color-brass: #e59a2f;
+
+  /* Velvet */
+  --color-crimson: #b3122e;
+  --color-crimson-deep: #5e0a1a;
+  --color-velvet: #f0445a;
+  --color-velvet-deep: #c8304a;
+
+  /* The projector's light */
+  --color-projector: #ffe9c7;
+
+  /* Motion */
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:root {
+  --gradient-light: linear-gradient(110deg, #ffe9a8 0%, var(--color-gold) 38%, var(--color-brass) 100%);
+}
