@@ -68,22 +68,23 @@ npm test           # Vitest unit tests, both packages
     halls. `useToday` and `useHydrated` say when the browser has taken over and can.
   - `styles/theme.css` — Seatfirst brand colors and fonts (Tailwind v4 `@theme` tokens), "marquee gold":
     a warm black house, red seats, white words, and gold for what you press and the seats you chose.
-    Bricolage Grotesque for headings, Instrument Sans for text, and Big Shoulders for film titles.
+    Big Shoulders, film-poster lettering, for anything said large, and Instrument Sans for the rest.
     `styles/index.css` has the `.title`, `.heading`, `.btn` and `.frame` styles. `brand.ts` holds the gold for the picker's `accentColor`.
   - `data/halls.ts` — the three sample halls.
   - `data/movies.ts`, `data/showtimes.ts` — the invented films, and showtimes for the next three days
     in every hall (each showing gets its own seeded bookings).
   - `state/booking.ts` — the selection, its 10-minute hold and mock bookings, in sessionStorage.
-  - `home/` — the home page's opening: `HallStage.tsx` runs the hall tour, with its stops and words in
-    `tour.ts` and a small seat plan to sit anywhere (`SeatPlan.tsx`). `apps/web/public/media/home/` holds the still
-    pictures shown until the hall is ready, where 3D can't run, and with data saving on; retake them if
-    the first stop changes. `apps/web/public/media/product/` holds the screenshots of the picker further down.
+  - `home/` — most of the home page is one tour of a real hall: `HallStage.tsx` runs it, with its stops and words in
+    `tour.ts` and a small seat plan to sit anywhere (`SeatPlan.tsx`). A stop is a seat, a free view (`view`), or the hall
+    lying flat as its own floor plan (`drawing`, drawn by the picker's `tour/drawing.ts`). Below it, `TwoSeats.tsx`
+    compares a film from two seats and `FilmWall.tsx` lists the films. `apps/web/public/media/home/` holds the still
+    pictures shown until the hall is ready, where 3D can't run, and with data saving on (`hall-*`; retake them if the
+    first stop changes), and the two views (`seat-*`, with a frame of the trailer).
   - `components/CinemaScreen.tsx` — a film on the stadium hall's screen, behind the top of the demo page; without 3D
     it is the film's flat picture, lit, in the same place.
   - `components/SeatPlan.tsx` — any hall from above with its free seats, for each showing on the film page.
     `components/YourSeats.tsx` puts it under the film's picture with your seats lit, at checkout and on the ticket.
   - `components/ScreenMessage.tsx` — the lit screen for missing pages, an empty checkout and a hold that ran out.
-  - `components/Poster.tsx` — poster art drawn in SVG from each film's motif and colors, on the home page.
   - `apps/web/public/media/films/` holds the wide film pictures (`node apps/web/scripts/make-film-stills.mjs` draws
     them; `still` in `data/movies.ts` places the title), and `media/halls/` pictures of the three halls taken in
     the picker: retake those if a hall changes.
