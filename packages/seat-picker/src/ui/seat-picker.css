@@ -1,0 +1,1179 @@
+/*
+ * Seat picker overlay. Self-contained (no host CSS framework) so the picker
+ * can be embedded on any website. Colors come from --sf-* variables set by the
+ * component from its theme; hosts may override them, and may set
+ * --sf-inset-top/right/bottom/left to keep the overlay clear of their own chrome.
+ */
+.sf-root {
+  --sf-top: var(--sf-inset-top, 12px);
+  --sf-right: var(--sf-inset-right, 12px);
+  --sf-bottom: var(--sf-inset-bottom, 12px);
+  --sf-left: var(--sf-inset-left, 12px);
+  --sf-toolbar-h: 44px;
+  position: relative;
+  /* Own stacking context: the picker's layers never cover the host page's own UI. */
+  isolation: isolate;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  container-type: inline-size;
+  color: var(--sf-text);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.4;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sf-root *,
+.sf-root *::before,
+.sf-root *::after {
+  box-sizing: border-box;
+}
+
+.sf-root h2,
+.sf-root p {
+  margin: 0;
+}
+
+.sf-canvas {
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+}
+
+.sf-root[data-view='map'] .sf-canvas {
+  visibility: hidden;
+}
+
+.sf-canvas:focus-visible {
+  outline-offset: -3px;
+}
+
+/* ---------- Shared pieces ---------- */
+
+.sf-panel {
+  background: var(--sf-panel);
+  border: 1px solid var(--sf-border);
+  border-radius: 12px;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+.sf-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 999px;
+  color: var(--sf-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sf-button:hover {
+  border-color: var(--sf-muted);
+}
+
+.sf-button[aria-pressed='true'],
+.sf-button[aria-expanded='true'] {
+  border-color: var(--sf-focus);
+  box-shadow: inset 0 0 0 1px var(--sf-focus);
+}
+
+.sf-primary,
+.sf-secondary {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sf-primary {
+  border: 0;
+  background: var(--sf-accent);
+  color: var(--sf-on-accent, #fff);
+}
+
+.sf-primary:hover {
+  filter: brightness(1.12);
+}
+
+.sf-secondary {
+  border: 1px solid var(--sf-border);
+  background: transparent;
+  color: var(--sf-text);
+}
+
+.sf-secondary:hover {
+  border-color: var(--sf-muted);
+}
+
+.sf-icon-button {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sf-muted);
+  cursor: pointer;
+}
+
+.sf-icon-button:hover {
+  color: var(--sf-text);
+  background: var(--sf-border);
+}
+
+.sf-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+
+.sf-muted {
+  color: var(--sf-muted);
+  font-weight: 400;
+}
+
+.sf-root :focus-visible {
+  outline: 2px solid var(--sf-focus);
+  outline-offset: 2px;
+}
+
+.sf-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* ---------- Toolbar (top right) ---------- */
+
+.sf-toolbar {
+  position: absolute;
+  top: var(--sf-top);
+  right: var(--sf-right);
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sf-segmented {
+  display: inline-flex;
+  padding: 3px;
+  border-radius: 999px;
+}
+
+.sf-segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sf-muted);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sf-segmented button[aria-pressed='true'] {
+  background: var(--sf-text);
+  color: var(--sf-bg);
+}
+
+.sf-together {
+  position: relative;
+}
+
+.sf-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 236px;
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+}
+
+.sf-popover-title {
+  font-size: 13px;
+  color: var(--sf-muted);
+}
+
+.sf-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sf-stepper button {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--sf-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--sf-text);
+  cursor: pointer;
+}
+
+.sf-stepper button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.sf-stepper output {
+  font-size: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Hint ---------- */
+
+/* Low in the view, over the floor or the seats in front, never over the cinema screen. */
+.sf-hint {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sf-bottom);
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 999px;
+  color: var(--sf-muted);
+  font-size: 13px;
+  white-space: nowrap;
+  transition: opacity 400ms ease;
+}
+
+.sf-overlay > .sf-hint {
+  pointer-events: none;
+}
+
+.sf-hint[data-hidden='true'] {
+  opacity: 0;
+}
+
+/* Beside the back button: over the divider the halves share, or just under it. */
+.sf-compare .sf-hint {
+  top: calc(var(--sf-top) + 4px);
+  bottom: auto;
+}
+
+.sf-compare[data-axis='column'] .sf-hint {
+  top: calc(50% + 10px);
+}
+
+/* ---------- Bottom-right stack ---------- */
+
+.sf-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  padding: var(--sf-top) var(--sf-right) var(--sf-bottom) var(--sf-left);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.sf-overlay > * {
+  pointer-events: auto;
+}
+
+.sf-live {
+  display: contents;
+}
+
+.sf-notice,
+.sf-suggestion,
+.sf-tray {
+  width: min(372px, 100%);
+}
+
+.sf-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 10px 10px 14px;
+  font-size: 13px;
+  pointer-events: auto;
+  animation: sf-rise 220ms ease-out;
+}
+
+.sf-suggestion {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  font-size: 13px;
+  border-color: var(--sf-focus);
+  animation: sf-rise 220ms ease-out;
+}
+
+.sf-tray {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.sf-tray-head,
+.sf-tray-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sf-tray h2 {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.sf-tray-foot strong {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sf-chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 4px 3px 10px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--sf-selected) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--sf-selected) 40%, transparent);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--sf-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-timer svg {
+  width: 14px;
+  height: 14px;
+}
+
+.sf-timer[data-urgent='true'] {
+  color: var(--sf-selected);
+  font-weight: 600;
+}
+
+/* ---------- Legend ---------- */
+
+.sf-legend {
+  margin: 0;
+  padding: 8px 14px;
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  color: var(--sf-muted);
+  font-size: 13px;
+}
+
+.sf-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-legend-icon {
+  display: flex;
+}
+
+/* ---------- Seat details (tooltip and map) ---------- */
+
+.sf-tooltip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 268px;
+  padding: 12px 14px;
+  pointer-events: none;
+  transition: opacity 120ms ease;
+}
+
+.sf-tooltip[data-visible='false'] {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.sf-tooltip:empty,
+.sf-map-details:empty {
+  display: none;
+}
+
+.sf-details {
+  display: grid;
+  gap: 8px;
+}
+
+.sf-details-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.sf-details-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.sf-details-meta {
+  color: var(--sf-muted);
+  font-size: 12.5px;
+}
+
+.sf-details-summary {
+  font-size: 12.5px;
+}
+
+/* Something hides part of the screen: said plainly, once, before anyone pays. */
+.sf-notice-line {
+  padding-left: 9px;
+  border-left: 2px solid var(--sf-selected);
+  font-size: 12.5px;
+}
+
+.sf-details-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--sf-border);
+  font-size: 12.5px;
+}
+
+.sf-details-status svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ---------- 2D map ---------- */
+
+.sf-map {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  overflow: auto;
+  display: flex;
+  padding: calc(var(--sf-top) + var(--sf-toolbar-h) + 8px) var(--sf-right) calc(var(--sf-bottom) + 64px)
+    var(--sf-left);
+  /* Scrolled rows fade out before they reach the toolbar. */
+  mask-image: linear-gradient(to bottom, transparent calc(var(--sf-top) + 30px), #000 calc(var(--sf-top) + 64px));
+}
+
+.sf-map-stage {
+  position: relative;
+  flex: none;
+  margin: auto;
+}
+
+.sf-map-plan {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.sf-map-floor {
+  fill: color-mix(in srgb, var(--sf-text) 3%, transparent);
+  stroke: var(--sf-border);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.sf-map-step {
+  fill: none;
+  stroke: color-mix(in srgb, var(--sf-muted) 16%, transparent);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.sf-map-screen {
+  fill: none;
+  stroke: var(--sf-text);
+  stroke-width: 0.18;
+  stroke-linecap: round;
+  filter: drop-shadow(0 0 0.35px var(--sf-focus));
+}
+
+.sf-map-label {
+  fill: var(--sf-muted);
+  font-size: 0.5px;
+}
+
+.sf-map-pillar {
+  fill: var(--sf-muted);
+  opacity: 0.55;
+}
+
+.sf-map-railing {
+  fill: var(--sf-muted);
+  opacity: 0.7;
+}
+
+.sf-map-exit {
+  font-size: 0.42px;
+  font-weight: 700;
+}
+
+.sf-map-row text {
+  fill: var(--sf-muted);
+  font-size: 0.38px;
+  font-weight: 600;
+}
+
+.sf-map-seat {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 28% 28% 18% 18%;
+  background: var(--sf-seat);
+  box-shadow: inset 0 -2px 0 rgb(0 0 0 / 0.28);
+  color: rgb(12 10 24 / 0.82);
+  cursor: pointer;
+}
+
+.sf-map-seat svg {
+  width: 78%;
+  height: 78%;
+  max-width: 14px;
+  max-height: 14px;
+}
+
+.sf-map-seat[data-status='booked'],
+.sf-map-seat[data-status='blocked'] {
+  color: var(--sf-muted);
+  cursor: default;
+}
+
+.sf-map-seat[data-status='held'] {
+  color: #fff;
+  cursor: default;
+}
+
+.sf-map-seat:hover {
+  filter: brightness(1.25);
+}
+
+.sf-map-seat[data-suggested='true'] {
+  box-shadow: 0 0 0 2px var(--sf-focus);
+  animation: sf-pulse 1.4s ease-in-out infinite;
+}
+
+.sf-map-details {
+  position: absolute;
+  top: calc(var(--sf-top) + var(--sf-toolbar-h) + 8px);
+  left: var(--sf-left);
+  z-index: 2;
+  width: 268px;
+  padding: 12px 14px;
+  pointer-events: none;
+}
+
+/* A card holding a "See the view" button takes clicks. */
+.sf-tooltip:has(.sf-see-view),
+.sf-map-details:has(.sf-see-view) {
+  pointer-events: auto;
+}
+
+.sf-see-view {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+/* ---------- Seat view ---------- */
+
+.sf-pov-back {
+  position: absolute;
+  top: var(--sf-top);
+  left: var(--sf-left);
+  z-index: 3;
+}
+
+.sf-vr-button {
+  position: absolute;
+  top: var(--sf-top);
+  right: var(--sf-right);
+  z-index: 3;
+}
+
+.sf-pov-panel {
+  width: min(360px, 100%);
+  max-height: calc(100% - 52px); /* clear of the back button */
+  min-height: 0;
+  overflow-y: auto;
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+  animation: sf-rise 220ms ease-out;
+}
+
+.sf-pov-panel h2 {
+  margin: 0;
+}
+
+.sf-pov-details {
+  display: grid;
+  gap: 12px;
+}
+
+.sf-link {
+  justify-self: start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--sf-focus);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.sf-coverage {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+}
+
+.sf-coverage-grid {
+  display: grid;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.35);
+}
+
+.sf-coverage-grid span {
+  height: 9px;
+  border-radius: 1.5px;
+  background: color-mix(in srgb, var(--sf-text) 72%, transparent);
+}
+
+.sf-coverage-grid [data-hit='pillar'],
+.sf-coverage-grid [data-hit='railing'] {
+  background: repeating-linear-gradient(135deg, var(--sf-muted) 0 2px, color-mix(in srgb, var(--sf-bg) 80%, var(--sf-muted)) 2px 4px);
+}
+
+.sf-coverage figcaption {
+  color: var(--sf-muted);
+  font-size: 12.5px;
+}
+
+.sf-facts {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.sf-facts > div {
+  display: grid;
+  grid-template-columns: 96px 1fr;
+  gap: 8px;
+}
+
+.sf-facts dt {
+  color: var(--sf-muted);
+}
+
+.sf-facts dd {
+  margin: 0;
+}
+
+.sf-pov-setting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 13px;
+}
+
+.sf-segmented-inline {
+  display: inline-flex;
+  padding: 2px;
+  border: 1px solid var(--sf-border);
+  border-radius: 999px;
+}
+
+.sf-segmented-inline button {
+  padding: 3px 10px;
+  font-size: 12.5px;
+}
+
+.sf-motion {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.sf-motion[aria-pressed='true'] {
+  border-color: var(--sf-focus);
+}
+
+.sf-pov-head-end {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.sf-pov-head-end .sf-icon-button {
+  width: 28px;
+  height: 28px;
+  margin-top: -2px;
+}
+
+/* Tucked away: the seat's name, and on small screens its price and the button to pick it. */
+.sf-pov-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-pov-bar:hover {
+  border-color: var(--sf-muted);
+}
+
+.sf-pov-bar-toggle {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 12px;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  color: var(--sf-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.sf-pov-bar-toggle svg {
+  flex: none;
+  color: var(--sf-muted);
+}
+
+.sf-pov-bar-seat {
+  display: block;
+  font-weight: 600;
+}
+
+.sf-root[data-compact='true'] .sf-pov-bar {
+  width: min(400px, 100%);
+  padding-right: 10px;
+}
+
+.sf-pov-bar .sf-notice-line {
+  flex-basis: 100%;
+  margin: 0 4px 10px 14px;
+}
+
+.sf-pov-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.sf-pov-tools button {
+  padding-inline: 11px;
+}
+
+.sf-seat-action {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.sf-share {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ---------- Compare two seats ---------- */
+
+.sf-compare-prompt {
+  width: min(372px, 100%);
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: start;
+  gap: 10px;
+  padding: 12px 12px 12px 14px;
+  font-size: 13px;
+  line-height: 1.45;
+  pointer-events: auto;
+  animation: sf-rise 220ms ease-out;
+}
+
+.sf-compare-prompt > svg {
+  margin-top: 2px;
+  color: var(--sf-accent);
+}
+
+.sf-compare-prompt p {
+  margin: 0;
+}
+
+.sf-compare {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  pointer-events: none;
+}
+
+.sf-compare[data-axis='column'] {
+  grid-template-columns: none;
+  grid-template-rows: 1fr 1fr;
+}
+
+.sf-compare-divider {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--sf-bg);
+}
+
+.sf-compare[data-axis='column'] .sf-compare-divider {
+  left: 0;
+  right: 0;
+  top: 50%;
+  bottom: auto;
+  width: auto;
+  height: 2px;
+  margin: -1px 0 0;
+}
+
+.sf-compare-pane {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0 16px var(--sf-bottom);
+}
+
+.sf-compare-card {
+  width: min(350px, 100%);
+  padding: 12px 14px;
+  display: grid;
+  gap: 8px;
+  pointer-events: auto;
+  animation: sf-rise 220ms ease-out;
+}
+
+.sf-compare-card h3 {
+  margin: 0;
+}
+
+.sf-compare-facts {
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+}
+
+.sf-compare-facts > div {
+  grid-template-columns: none;
+  gap: 2px;
+}
+
+/* Trailer controls at the top right (the back button is top left): while comparing, and always on small screens. */
+.sf-show-corner {
+  position: absolute;
+  top: var(--sf-top);
+  right: var(--sf-right);
+  z-index: 3;
+  width: min(360px, calc(100% - var(--sf-left) - var(--sf-right) - 170px));
+}
+
+.sf-show-corner .sf-show {
+  width: 100%;
+}
+
+.sf-compare-card .sf-actions {
+  flex-wrap: wrap;
+}
+
+.sf-compare-card .sf-actions {
+  gap: 6px;
+}
+
+.sf-compare-card .sf-actions button {
+  padding-inline: 11px;
+  white-space: nowrap;
+}
+
+.sf-compare-ear[aria-pressed='true'] {
+  border-color: var(--sf-accent);
+  color: var(--sf-text);
+}
+
+/* Small screens: one small pill, a match for the back button, so the view of the screen stays clear. */
+.sf-root[data-compact='true'] .sf-show-corner {
+  width: auto;
+  max-width: calc(100% - var(--sf-left) - var(--sf-right) - 150px);
+}
+
+.sf-root[data-compact='true'] .sf-show-corner .sf-show {
+  padding: 0 6px;
+  border-radius: 18px;
+}
+
+.sf-root[data-compact='true'] .sf-show-corner .sf-show > p {
+  padding: 7px;
+}
+
+.sf-root[data-compact='true'] .sf-show-corner .sf-show-start {
+  padding: 7px 8px;
+  background: none;
+  color: var(--sf-text);
+  white-space: nowrap;
+}
+
+.sf-root[data-compact='true'] .sf-show-corner .sf-show-start svg {
+  color: var(--sf-accent);
+}
+
+.sf-root[data-compact='true'] .sf-show-corner :is(.sf-show-hint, .sf-show-time, .sf-volume) {
+  display: none;
+}
+
+/* A phone in a headset holder: the VR button goes under the show's controls. */
+.sf-root[data-compact='true'] .sf-vr-button {
+  top: calc(var(--sf-top) + var(--sf-toolbar-h));
+}
+
+/* Stacked halves are short: keep each card to its essentials. */
+.sf-compare[data-axis='column'] .sf-compare-pane {
+  padding: 0 8px 8px;
+}
+
+.sf-compare[data-axis='column'] .sf-compare-card {
+  width: 100%;
+  padding: 8px 10px;
+  gap: 6px;
+}
+
+.sf-compare[data-axis='column'] .sf-details-summary,
+.sf-compare[data-axis='column'] .sf-compare-facts,
+.sf-root[data-compact='true'] .sf-compare :is(.sf-details-summary, .sf-compare-facts) {
+  display: none;
+}
+
+/* ---------- Trailer show ---------- */
+
+.sf-show {
+  width: min(360px, 100%);
+  padding: 10px 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.sf-show-start {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sf-show-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--sf-muted);
+  font-size: 12.5px;
+}
+
+.sf-show-dimming {
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.sf-show-dimming p {
+  margin: 0;
+  color: var(--sf-muted);
+}
+
+.sf-show-bar {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+
+.sf-show-bar .sf-icon-button {
+  width: 32px;
+  height: 32px;
+  color: var(--sf-text);
+}
+
+.sf-show-time {
+  flex: none;
+  min-width: 76px;
+  color: var(--sf-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sf-volume {
+  flex: 1;
+  min-width: 60px;
+  accent-color: var(--sf-focus);
+  cursor: pointer;
+}
+
+@keyframes sf-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes sf-pulse {
+  50% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--sf-focus) 55%, transparent);
+  }
+}
+
+/* ---------- Narrower containers ---------- */
+
+/* The hint joins the stack above the seat key once they would collide. */
+@container (max-width: 1240px) {
+  .sf-overlay > .sf-hint {
+    position: static;
+    transform: none;
+  }
+}
+
+@container (max-width: 640px) {
+  .sf-toolbar {
+    left: var(--sf-left);
+  }
+
+  .sf-overlay {
+    align-items: stretch;
+  }
+
+  .sf-overlay > .sf-hint {
+    align-self: center;
+  }
+
+  .sf-notice,
+  .sf-suggestion,
+  .sf-tray,
+  .sf-pov-panel,
+  .sf-show {
+    width: 100%;
+  }
+
+  .sf-legend {
+    flex-wrap: nowrap;
+    justify-content: space-between;
+    gap: 4px;
+    padding: 7px 12px;
+    font-size: 12px;
+  }
+
+  .sf-legend li {
+    gap: 4px;
+  }
+
+  /* Your seats are listed right above, in the tray. */
+  .sf-legend li[data-key='selected'] {
+    display: none;
+  }
+
+  .sf-tooltip,
+  .sf-map-details {
+    width: 248px;
+  }
+
+  .sf-map-details {
+    left: auto;
+    right: var(--sf-right);
+  }
+
+  /* Room to scroll the back rows clear of the seat key and the selection tray. */
+  .sf-map {
+    padding-bottom: calc(var(--sf-bottom) + 240px);
+  }
+}
+
+/* Small phones: toolbar buttons show icons only (names stay for screen readers). */
+@container (max-width: 440px) {
+  .sf-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .sf-toolbar .sf-button {
+    padding: 8px 10px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sf-hint,
+  .sf-tooltip {
+    transition: none;
+  }
+
+  .sf-notice,
+  .sf-suggestion,
+  .sf-map-seat[data-suggested='true'] {
+    animation: none;
+  }
+}

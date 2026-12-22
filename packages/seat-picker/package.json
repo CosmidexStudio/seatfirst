@@ -1,0 +1,40 @@
+{
+  "name": "@seatfirst/seat-picker",
+  "private": true,
+  "version": "0.1.0",
+  "description": "A 3D cinema seat picker for React: sit in any seat before you book it.",
+  "type": "module",
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./core": "./src/core.ts",
+    "./loader": "./src/loader.ts",
+    "./tour": "./src/tour.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "peerDependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "dependencies": {
+    "@react-three/drei": "^10.7.9",
+    "@react-three/fiber": "^9.8.2",
+    "@react-three/postprocessing": "^3.2.2",
+    "@react-three/xr": "^6.6.32",
+    "postprocessing": "^6.39.6",
+    "three": "^0.187.0",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.187.0",
+    "iwer": "^2.9.2",
+    "typescript": "~6.0.3"
+  }
+}

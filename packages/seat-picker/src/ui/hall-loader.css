@@ -1,0 +1,77 @@
+/* The hall loader (HallLoader.tsx). Stands alone: pages show it before the picker's own styles load. */
+.sf-loader {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  transition: opacity 0.7s ease;
+}
+
+.sf-loader[data-done='true'] {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.sf-loader-screen,
+.sf-loader-row {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+}
+
+/* Same lettering as the cinema screen's own title, which takes its place. */
+.sf-loader-screen {
+  display: grid;
+  place-items: center;
+  font-family: 'Big Shoulders Display Variable', 'Arial Narrow', sans-serif;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/* The light in the screen, which then passes back over the seats. */
+.sf-loader-screen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: #fff;
+  opacity: 0;
+}
+
+.sf-loader-row {
+  opacity: 0.55;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sf-loader-screen::after {
+    animation: sf-loader-glow 2.2s linear infinite;
+  }
+
+  .sf-loader-row {
+    animation: sf-loader-sweep 2.2s linear calc(var(--sf-loader-turn) * 1.1s) infinite backwards;
+  }
+}
+
+@keyframes sf-loader-sweep {
+  0%,
+  62%,
+  100% {
+    opacity: 0.2;
+  }
+
+  16% {
+    opacity: 1;
+  }
+}
+
+@keyframes sf-loader-glow {
+  0%,
+  50%,
+  100% {
+    opacity: 0;
+  }
+
+  14% {
+    opacity: 0.16;
+  }
+}
