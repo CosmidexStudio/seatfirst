@@ -31,7 +31,7 @@ export function Footer({ full = false }: { full?: boolean }) {
     return (
       <footer className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-white/[0.06] bg-auditorium px-4 py-2.5 text-xs text-usher sm:px-6">
         <p>
-          <span className="font-display text-sm font-semibold tracking-[-0.03em] text-screen">Seatfirst</span> by Comidex Studio
+          <span className="font-display text-sm font-semibold tracking-[-0.03em] text-screen">Seatfirst</span> by Cosmidex Studio
         </p>
         <Credits />
       </footer>
@@ -79,7 +79,7 @@ export function Footer({ full = false }: { full?: boolean }) {
       </div>
       <div className="border-t border-white/[0.06]">
         <div className="mx-auto flex w-full max-w-[96rem] flex-wrap justify-between gap-x-8 gap-y-2 px-5 py-6 text-xs leading-relaxed text-usher sm:px-10">
-          <p>Made by Comidex Studio</p>
+          <p>Made by Cosmidex Studio</p>
           <Credits />
         </div>
       </div>

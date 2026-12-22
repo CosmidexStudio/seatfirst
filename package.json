@@ -2,7 +2,7 @@
   "name": "seatfirst",
   "private": true,
   "version": "0.1.0",
-  "description": "Seatfirst by Comidex Studio: pick cinema seats in 3D and preview the view from any seat.",
+  "description": "Seatfirst by Cosmidex Studio: pick cinema seats in 3D and preview the view from any seat.",
   "type": "module",
   "workspaces": [
     "apps/*",

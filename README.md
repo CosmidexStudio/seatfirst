@@ -1,4 +1,4 @@
-# Seatfirst — by Comidex Studio
+# Seatfirst — by Cosmidex Studio
 
 Pick cinema seats in an interactive 3D model of the hall, then "sit" in any seat to see its view.
 This is a frontend-only demo: all data is mock and local.

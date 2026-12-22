@@ -33,7 +33,7 @@ export function useCountdown(until: number | null | undefined): number | null {
  */
 export function usePageTitle(title: string): void {
   useEffect(() => {
-    const wanted = `${title} | Seatfirst — by Comidex Studio`;
+    const wanted = `${title} | Seatfirst — by Cosmidex Studio`;
     const apply = () => {
       if (document.title !== wanted) document.title = wanted;
     };

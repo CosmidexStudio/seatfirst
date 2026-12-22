@@ -8,7 +8,7 @@ import '@fontsource-variable/big-shoulders-display';
 import '../styles/index.css';
 
 export const metadata: Metadata = {
-  title: { default: 'Seatfirst — by Comidex Studio', template: '%s | Seatfirst — by Comidex Studio' },
+  title: { default: 'Seatfirst — by Cosmidex Studio', template: '%s | Seatfirst — by Cosmidex Studio' },
   description:
     'Seatfirst is a 3D seat picker for cinemas: moviegoers sit in any seat and watch the trailer from there before they book.',
   icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' } },
