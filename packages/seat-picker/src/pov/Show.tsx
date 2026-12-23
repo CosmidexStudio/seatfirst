@@ -1,30 +1,28 @@
-import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
-import { RectAreaLightUniformsLib } from 'three/examples/jsm/lights/RectAreaLightUniformsLib.js';
 import { buildScreenGeometry } from '../scene/builders';
 import { useDisposeOnChange } from '../scene/dispose';
+import { sceneLight } from '../scene/HallLight';
 import { useHallData, type HallShow } from '../state/context';
 import { HeadphonesIcon, PauseIcon, PlayIcon, RestartIcon, VolumeIcon } from '../ui/icons';
 import type { ShowEngine } from './showEngine';
 import { fitVideo, formatTime } from './showMath';
 
-RectAreaLightUniformsLib.init();
-
-/** Light the screen throws into the room at full brightness (nits, three.js RectAreaLight units). */
-const SPILL_INTENSITY = 3.5;
+/** Light the screen throws into the room at full brightness (nits). */
+const SPILL_INTENSITY = 13;
 /** Pushes the brightest parts of the picture past 1.0, so bloom catches them a little. */
 const PICTURE_GAIN = 1.25;
 
 /**
  * The trailer in the 3D hall: the picture on the screen (self-lit, letterboxed
  * to its own aspect, curved with the screen), a black cover that darkens the
- * house slide as the lights go down, a soft area light in front of the screen
- * tinted by the picture, and the sound's listener riding along with the camera.
+ * house slide as the lights go down, the light the picture throws into the hall, and the sound's listener riding along with the camera.
  */
 export function ShowScene({ show }: { show: HallShow }) {
   const { hall } = useHallData();
-  const { screen, room } = hall;
+  const { screen } = hall;
+  const scene = useThree((s) => s.scene);
   const aspect = useSyncExternalStore(show.subscribe, () => show.getSnapshot().aspect);
 
   const texture = useMemo(() => {
@@ -38,12 +36,8 @@ export function ShowScene({ show }: { show: HallShow }) {
 
   const coverMaterial = useRef<THREE.MeshBasicMaterial>(null);
   const pictureMesh = useRef<THREE.Mesh>(null);
-  const light = useRef<THREE.RectAreaLight>(null);
 
-  // Face the light into the hall.
-  useLayoutEffect(() => {
-    light.current?.lookAt(0, screen.bottomY + screen.height / 2, room.depth);
-  }, [screen, room.depth]);
+  useEffect(() => () => sceneLight(scene).remove('film'), [scene]);
 
   // three.js refreshes video textures from requestVideoFrameCallback, which
   // doesn't fire for a video that isn't in the page; upload new frames here.
@@ -70,8 +64,8 @@ export function ShowScene({ show }: { show: HallShow }) {
       }
     }
 
-    const l = light.current;
-    if (l) {
+    {
+      const l = sceneLight(scene).source('film');
       const { r, g, b, luminance } = show.spill;
       const target = showing ? brightness * SPILL_INTENSITY * (0.2 + 0.8 * Math.min(1, luminance * 1.6)) : 0;
       l.intensity = THREE.MathUtils.damp(l.intensity, target, 10, delta);
@@ -96,13 +90,6 @@ export function ShowScene({ show }: { show: HallShow }) {
       <mesh ref={pictureMesh} geometry={picture} position-z={0.02} renderOrder={2} visible={false}>
         <meshBasicMaterial map={texture} color={[PICTURE_GAIN, PICTURE_GAIN, PICTURE_GAIN]} toneMapped={false} />
       </mesh>
-      <rectAreaLight
-        ref={light}
-        width={screen.width}
-        height={screen.height}
-        intensity={0}
-        position={[0, screen.bottomY + screen.height / 2, screen.z + 0.4]}
-      />
     </group>
   );
 }

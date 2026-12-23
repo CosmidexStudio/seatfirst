@@ -154,73 +154,16 @@ export function buildScreenGeometry(screen: Hall['screen'], segments = 64): THRE
  * from x = 0 to x = width, y = 0 to y = height.
  */
 export function buildDrapeGeometry(width: number, height: number): THREE.BufferGeometry {
-  const cols = Math.max(12, Math.round(width * 14));
+  const cols = Math.max(24, Math.round(width * 40));
   const g = new THREE.PlaneGeometry(width, height, cols, 1);
   g.translate(width / 2, height / 2, 0);
   const pos = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
-    pos.setZ(i, 0.07 * Math.sin(x * 9) + 0.03 * Math.sin(x * 23 + 1.3));
+    pos.setZ(i, 0.085 * Math.sin(x * 21 + 0.8 * Math.sin(x * 3.1)) + 0.025 * Math.sin(x * 47 + 1.3));
   }
   g.computeVertexNormals();
   return g;
-}
-
-/**
- * The projector beam: an open four-sided pyramid from the booth port to the
- * corners of the screen. Rendered additively with a soft falloff.
- */
-export function buildBeamGeometry(apex: THREE.Vector3, screen: Hall['screen']): THREE.BufferGeometry {
-  const { width, height, bottomY, z, curveRadius } = screen;
-  const edgeZ = curveRadius ? z + curveRadius - Math.sqrt(curveRadius ** 2 - (width / 2) ** 2) : z;
-  const inset = 0.04;
-  const corners = [
-    new THREE.Vector3(-width / 2 + inset, bottomY + inset, edgeZ + 0.02),
-    new THREE.Vector3(width / 2 - inset, bottomY + inset, edgeZ + 0.02),
-    new THREE.Vector3(width / 2 - inset, bottomY + height - inset, edgeZ + 0.02),
-    new THREE.Vector3(-width / 2 + inset, bottomY + height - inset, edgeZ + 0.02),
-  ];
-  const positions: number[] = [];
-  const along: number[] = [];
-  for (let i = 0; i < 4; i++) {
-    const a = corners[i]!;
-    const b = corners[(i + 1) % 4]!;
-    positions.push(apex.x, apex.y, apex.z, a.x, a.y, a.z, b.x, b.y, b.z);
-    along.push(0, 1, 1);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-  g.setAttribute('along', new THREE.Float32BufferAttribute(along, 1));
-  return g;
-}
-
-export function createBeamMaterial(color: string): THREE.ShaderMaterial {
-  return new THREE.ShaderMaterial({
-    uniforms: { uColor: { value: new THREE.Color(color) }, uIntensity: { value: 0.007 } },
-    vertexShader: /* glsl */ `
-      attribute float along;
-      varying float vAlong;
-      void main() {
-        vAlong = along;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
-    fragmentShader: /* glsl */ `
-      uniform vec3 uColor;
-      uniform float uIntensity;
-      varying float vAlong;
-      void main() {
-        // Bright and tight near the lens, fading as it spreads toward the screen.
-        float a = uIntensity * smoothstep(0.0, 0.04, vAlong) * mix(1.8, 0.25, vAlong);
-        gl_FragColor = vec4(uColor * a, 1.0);
-      }
-    `,
-    transparent: true,
-    depthWrite: false,
-    blending: THREE.AdditiveBlending,
-    side: THREE.DoubleSide,
-    toneMapped: false,
-  });
 }
 
 /* --------------------------------------------------------------- textures */
@@ -234,33 +177,6 @@ function canvasTexture(width: number, height: number, draw: (ctx: CanvasRenderin
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 4;
   return tex;
-}
-
-/**
- * The warm wash a wall sconce throws up and down its panel (one panel per
- * texture tile), as an emissive map. `sconceHeight` is the sconce's height as
- * a fraction of the wall height.
- */
-export function createWallWash(wash: string, sconceHeight: number): THREE.CanvasTexture {
-  const W = 128;
-  const H = 512;
-  const sy = H * (1 - sconceHeight);
-  const emissive = canvasTexture(W, H, (ctx) => {
-    ctx.fillStyle = '#000';
-    ctx.fillRect(0, 0, W, H);
-    ctx.save();
-    ctx.translate(W / 2, sy);
-    ctx.scale(0.5, 1); // tall, narrow wash
-    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, H * 0.42);
-    g.addColorStop(0, wash);
-    g.addColorStop(0.22, `${wash}55`);
-    g.addColorStop(1, '#00000000');
-    ctx.fillStyle = g;
-    ctx.fillRect(-W, -H, W * 2, H * 2);
-    ctx.restore();
-  });
-  emissive.wrapS = THREE.RepeatWrapping;
-  return emissive;
 }
 
 const SLIDE_FONT = '"Big Shoulders Display Variable"';

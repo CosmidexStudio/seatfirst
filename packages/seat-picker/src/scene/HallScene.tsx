@@ -1,35 +1,35 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useLayoutEffect, useMemo, useRef, type Ref } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import * as THREE from 'three';
-import { floorYAt } from '../layout/geometry';
 import type { ScenePalette } from '../theme';
 import type { Exit, Hall, Vec3 } from '../types';
 import {
-  buildBeamGeometry,
   buildDrapeGeometry,
   buildNosingGeometry,
   buildRiserGeometry,
   buildScreenGeometry,
-  createBeamMaterial,
   createExitSignTexture,
   createScreenSlideTexture,
-  createWallWash,
   stepLedPositions,
 } from './builders';
 import {
   CARPET_TILE,
-  CEILING_TILE,
   createCarpet,
-  createCeilingTile,
-  createDoors,
   createGrille,
-  createWallPanel,
+  disposeSurface,
   repeatSurface,
   shared,
   type Surface,
 } from './surfaces';
 import { useHallData, usePickerStore, useShow } from '../state/context';
 import { useDisposeOnChange } from './dispose';
+import { block, buildDoor, buildLamps, buildPanels, buildStandSides, lampSpots, planCeiling, LAMP_HEIGHT, type CeilingPlan } from './fittings';
+import { BouncedLight, sceneLight } from './HallLight';
+import { LAMP_LIGHT, HOUSE_LIGHT, houseLamp, screenLamps } from './lamps';
+import { floorLight, wallLight } from './lightmaps';
+import { PHOTO_GAIN, scaled, usePhotos } from './photos';
+import { buildPlainRoom, MEASURED_AT } from './plainRoom';
+import { isLowEnd } from './quality';
 import { Seats } from './Seats';
 
 interface SceneProps {
@@ -37,33 +37,37 @@ interface SceneProps {
   palette: ScenePalette;
 }
 
-interface HallSceneProps extends SceneProps {
-  /** The projector's beam across the room. Default true. */
-  beam?: boolean;
-}
-
-/** Height of the wall sconces, as a share of the room height. */
-const SCONCE_HEIGHT = 0.78;
-/** Matches the beam material's default haze. */
-const BEAM_INTENSITY = 0.007;
-/** Width of one acoustic wall panel (one sconce per panel). */
-const PANEL_WIDTH = 2.4;
+/** Meters per tile of the photographed felt on the walls and rafts, and of the carpet pile. */
+const FELT_TILE = 0.55;
+const PILE_TILE = 0.6;
 
 /** A color pushed above 1.0 so it glows under bloom. */
 const glow = (color: string, strength: number) => new THREE.Color(color).multiplyScalar(strength);
 
 /** The complete hall: room, stepped floor, screen, seats, obstructions, exits, speakers. */
-export function HallScene({ hall, palette, beam = true }: HallSceneProps) {
+export function HallScene(props: SceneProps) {
+  // Its own boundary: waiting for the photographs must not take the canvas down.
+  return (
+    <Suspense fallback={null}>
+      <Furnished {...props} />
+    </Suspense>
+  );
+}
+
+function Furnished({ hall, palette }: SceneProps) {
   const carpet = useCarpet(palette);
+  const ceiling = useMemo(() => planCeiling(hall), [hall]);
+  const maps = useLightMaps(hall, palette, ceiling);
+  useDisposeOnChange(ceiling.rafts);
   return (
     <group>
-      <Lights hall={hall} palette={palette} />
+      <Lights hall={hall} palette={palette} maps={maps} />
       <HallEnvironment hall={hall} palette={palette} />
-      <Room hall={hall} palette={palette} carpet={carpet} />
-      <Risers hall={hall} palette={palette} carpet={carpet} />
+      <Room hall={hall} palette={palette} carpet={carpet} ceiling={ceiling} maps={maps} />
+      <Risers hall={hall} palette={palette} carpet={carpet} maps={maps} />
       <StepLeds hall={hall} palette={palette} />
       <CinemaScreen hall={hall} palette={palette} />
-      {beam && <ProjectorBeam hall={hall} palette={palette} />}
+      <ProjectorPort hall={hall} palette={palette} />
       <Seats />
       <Obstructions hall={hall} palette={palette} />
       <Exits hall={hall} palette={palette} />
@@ -74,10 +78,10 @@ export function HallScene({ hall, palette, beam = true }: HallSceneProps) {
 
 /**
  * How much of each light stays on when the house lights are down (0-1). Wall
- * lights go out, exit signs drop to a faint glow, the projector haze thins;
- * only the step lights stay as they are.
+ * lights go out and exit signs drop to a faint glow; only the step lights stay
+ * as they are.
  */
-const DIMMED = { environment: 0.1, fill: 0.08, key: 0.03, side: 0.05, screenGlow: 0, sconce: 0, sconceFace: 0.02, wallGlow: 0, exitSign: 0.03, beam: 0.25 };
+const DIMMED = { environment: 0.1, house: 0.012, screenGlow: 0, lampFace: 0.02, exitSign: 0.03 };
 
 /** Scale a light level by the house lights: 1 = as designed, down to its floor when dark. */
 const dimmed = (base: number, floor: number, level: number) => base * (floor + (1 - floor) * level);
@@ -88,42 +92,123 @@ function useHouseLevel(): () => number {
   return () => (show ? show.houseLevel() : 1);
 }
 
-function Lights({ hall, palette }: SceneProps) {
-  const { width, depth, height } = hall.room;
-  const { screen } = hall;
+interface LightMaps {
+  left: THREE.DataTexture;
+  right: THREE.DataTexture;
+  floor: THREE.DataTexture;
+}
+
+/** The light lamps throw straight onto the side walls and the floor. */
+function useLightMaps(hall: Hall, palette: ScenePalette, ceiling: CeilingPlan): LightMaps {
+  const maps = useMemo(() => {
+    const { depth, height } = hall.room;
+    const color = new THREE.Color(palette.wallWash);
+    const spots = lampSpots(hall);
+    return {
+      // Each wall's own left to right: from the back on the left wall, from the screen on the right one.
+      left: wallLight(depth, height, spots.map((s) => [depth - s.z, s.y] as const), color),
+      right: wallLight(depth, height, spots.map((s) => [s.z, s.y] as const), color),
+      floor: floorLight(hall, ceiling.lamps, new THREE.Color(palette.sconce)),
+    };
+  }, [hall, palette.wallWash, palette.sconce, ceiling]);
+  useDisposeOnChange(maps.left, maps.right, maps.floor);
+  return maps;
+}
+
+/** Strength of the light maps for a level of the house lights. */
+const lampLight = (level: number) => LAMP_LIGHT * level;
+
+/** Makes up for the bounces that aren't measured, and lifts the shade the way eyes do in a dim room. */
+const BOUNCE = 1.6;
+
+const _screenColor = new THREE.Color();
+
+/**
+ * The house lights, the screen's light, their shadows, and the light that
+ * bounces between the walls, the floor and the seats. Weak devices get the
+ * lamps with a plain fill instead of shadows and bounces.
+ */
+function Lights({ hall, palette, maps }: SceneProps & { maps: LightMaps }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const invalidate = useThree((s) => s.invalidate);
   const houseLevel = useHouseLevel();
+  const full = useMemo(() => !isLowEnd() && BouncedLight.supported(gl), [gl]);
+  const lamps = useMemo(() => {
+    const house = houseLamp(hall, palette);
+    const screen = screenLamps(hall);
+    for (const l of [house, ...screen]) l.castShadow = full;
+    return { house, screen };
+  }, [hall, palette, full]);
+  useDisposeOnChange(lamps.house, ...lamps.screen);
+
+  const bounced = useMemo(() => (full ? new BouncedLight(hall) : null), [full, hall]);
+  const room = useMemo(() => (full ? buildPlainRoom(hall, palette, maps) : null), [full, hall, palette, maps]);
+  useDisposeOnChange(bounced, room);
+  const state = useRef({ measured: false, shadows: 0 });
+  useLayoutEffect(() => {
+    state.current = { measured: false, shadows: 0 };
+    sceneLight(scene).ready = !full;
+    invalidate();
+  }, [bounced, room, full, scene, invalidate]);
+
+  // Nothing in the hall moves, so its shadows are drawn once and kept.
+  const renderer = useRef(gl);
+  useEffect(() => {
+    const { shadowMap } = renderer.current;
+    shadowMap.autoUpdate = false;
+    return () => {
+      shadowMap.autoUpdate = true;
+    };
+  }, []);
+
+  const idle = useMemo(() => sceneLight(scene).source('idle'), [scene]);
   const fill = useRef<THREE.HemisphereLight>(null);
-  const key = useRef<THREE.DirectionalLight>(null);
-  const side = useRef<THREE.DirectionalLight>(null);
-  const screenGlow = useRef<THREE.PointLight>(null);
-  const sconceL = useRef<THREE.PointLight>(null);
-  const sconceR = useRef<THREE.PointLight>(null);
   useFrame(() => {
-    const k = houseLevel();
-    if (fill.current) fill.current.intensity = dimmed(0.75, DIMMED.fill, k);
-    if (key.current) key.current.intensity = dimmed(1.15, DIMMED.key, k);
-    if (side.current) side.current.intensity = dimmed(0.35, DIMMED.side, k);
-    if (screenGlow.current) screenGlow.current.intensity = dimmed(18, DIMMED.screenGlow, k);
-    for (const l of [sconceL.current, sconceR.current]) if (l) l.intensity = dimmed(6, DIMMED.sconce, k);
+    const k = dimmed(1, DIMMED.house, houseLevel());
+    const light = sceneLight(scene);
+    idle.color.set(palette.projector);
+    idle.intensity = dimmed(0.9, DIMMED.screenGlow, houseLevel());
+    light.screen(_screenColor);
+    lamps.house.intensity = HOUSE_LIGHT * k;
+    const peak = Math.max(_screenColor.r, _screenColor.g, _screenColor.b, 1e-4);
+    for (const l of lamps.screen) {
+      l.color.copy(_screenColor).multiplyScalar(1 / peak);
+      l.intensity = l.userData.perNit * peak;
+    }
+    const s = state.current;
+    // An even fill in place of bounced light: always on weak devices, elsewhere until it is measured.
+    if (fill.current) fill.current.intensity = s.measured ? 0 : 0.05 + 0.75 * k + 0.12 * peak;
+    if (s.shadows < 3) {
+      s.shadows++;
+      renderer.current.shadowMap.needsUpdate = true;
+      invalidate();
+    }
+    if (!bounced || !room) return;
+    if (!s.measured) {
+      s.measured = bounced.measure(renderer.current, room.scene, room.light);
+      renderer.current.shadowMap.needsUpdate = true;
+      s.shadows = 0;
+      light.ready = s.measured;
+      invalidate();
+      if (!s.measured) return;
+    }
+    // Light goes on bouncing after the two times it was measured.
+    bounced.set(renderer.current, k * BOUNCE, _screenColor.multiplyScalar(BOUNCE / MEASURED_AT));
   });
+
   return (
     <>
-      {/* House lights: a cool fill from above, plum bounce from the carpet. */}
-      <hemisphereLight ref={fill} args={['#d6d9e6', '#2a2024', 0.75]} />
-      <directionalLight ref={key} position={[-width * 0.2, height * 2.2, depth * 0.75]} intensity={1.15} color="#ffe6c7" />
-      <directionalLight ref={side} position={[width * 0.6, height * 1.2, -depth * 0.2]} intensity={0.35} color="#9fb8ff" />
-      {/* Light thrown back into the room by the house slide (the trailer brings its own). */}
-      <pointLight
-        ref={screenGlow}
-        position={[0, screen.bottomY + screen.height * 0.45, screen.z + 2.5]}
-        intensity={18}
-        distance={depth * 0.9}
-        decay={1.4}
-        color={palette.beam}
-      />
-      {/* Warm sconce light along both walls. */}
-      <pointLight ref={sconceL} position={[-width / 2 + 0.6, height * SCONCE_HEIGHT, depth * 0.55]} intensity={6} distance={depth * 0.7} decay={1.5} color={palette.wallWash} />
-      <pointLight ref={sconceR} position={[width / 2 - 0.6, height * SCONCE_HEIGHT, depth * 0.55]} intensity={6} distance={depth * 0.7} decay={1.5} color={palette.wallWash} />
+      <primitive object={lamps.house} />
+      <primitive object={lamps.house.target} />
+      {lamps.screen.map((l, i) => (
+        <group key={i}>
+          <primitive object={l} />
+          <primitive object={l.target} />
+        </group>
+      ))}
+      {bounced && <primitive object={bounced.live} />}
+      <hemisphereLight ref={fill} args={['#e8dccd', '#3a2a28', 0.8]} />
     </>
   );
 }
@@ -154,7 +239,7 @@ function HallEnvironment({ hall, palette }: SceneProps) {
       parts.push({ geometry, material });
     };
     panel(screen.width, screen.height, palette.screenTop, 1.4, 0, screen.bottomY + screen.height / 2, screen.z);
-    for (const side of [-1, 1]) panel(d * 0.8, 0.7, palette.wallWash, 0.6, (side * w) / 2, h * SCONCE_HEIGHT, d / 2);
+    for (const side of [-1, 1]) panel(d * 0.8, 0.7, palette.wallWash, 0.6, (side * w) / 2, h * LAMP_HEIGHT, d / 2);
     panel(w, d, '#d6d9e6', 0.12, 0, h, d / 2);
     const pmrem = new THREE.PMREMGenerator(gl);
     const rt = pmrem.fromScene(room, 0.02);
@@ -182,24 +267,28 @@ function HallEnvironment({ hall, palette }: SceneProps) {
 
 /** Floor carpet, shared by the flat floor and the risers: UVs are in meters on both. */
 function useCarpet(palette: ScenePalette): Surface {
-  const carpet = useMemo(
-    () => repeatSurface(createCarpet(palette.carpet, palette.carpetPattern, palette.carpetAccent), 1 / CARPET_TILE, 1 / CARPET_TILE),
-    [palette.carpet, palette.carpetPattern, palette.carpetAccent],
-  );
+  const photos = usePhotos();
+  const carpet = useMemo(() => {
+    const drawn = repeatSurface(createCarpet(palette.carpet, palette.carpetPattern, palette.carpetAccent, photos?.carpet.map.image as CanvasImageSource | undefined), 1 / CARPET_TILE, 1 / CARPET_TILE);
+    if (!photos) return drawn;
+    drawn.normalMap?.dispose();
+    return { map: drawn.map, normalMap: scaled(photos.carpet, PILE_TILE).normalMap };
+  }, [palette.carpet, palette.carpetPattern, palette.carpetAccent, photos]);
   useDisposeOnChange(carpet.map, carpet.normalMap);
   return carpet;
 }
 
-/** Acoustic panels and their sconce wash, `panels` across one wall. */
-function useWall(palette: ScenePalette, panels: number) {
-  const textures = useMemo(() => {
-    const surface = repeatSurface(createWallPanel(palette.wall, palette.wallPanelLine), panels, 1);
-    const wash = createWallWash(palette.wallWash, SCONCE_HEIGHT);
-    wash.repeat.set(panels, 1);
-    return { ...surface, wash };
-  }, [palette.wall, palette.wallPanelLine, palette.wallWash, panels]);
-  useDisposeOnChange(textures.map, textures.normalMap, textures.wash);
-  return textures;
+/** Felt on the wall panels and the ceiling rafts, for geometry with UVs in meters. */
+function useFelt(): Surface & { gain: number } {
+  const photos = usePhotos();
+  const felt = useMemo(() => (photos ? { ...scaled(photos.felt, FELT_TILE), gain: PHOTO_GAIN } : { ...shared.plaster(), gain: 1.2 }), [photos]);
+  useEffect(
+    () => () => {
+      if (felt.gain === PHOTO_GAIN) disposeSurface(felt);
+    },
+    [felt],
+  );
+  return felt;
 }
 
 /** A plane with UVs in meters, so a tiled texture keeps its real size. */
@@ -214,137 +303,190 @@ function usePlaneInMeters(width: number, height: number) {
   return geometry;
 }
 
-/** Recessed ceiling downlights: one every few meters, lit with the house lights. */
-const DOWNLIGHT_SPACING = 3.2;
+/** Gives a flat floor geometry a second set of UVs over the room's plan, for the light on it. */
+function onPlan(g: THREE.BufferGeometry, hall: Hall, at: (i: number) => [number, number]) {
+  const n = g.attributes.position!.count;
+  const uv = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) {
+    const [x, z] = at(i);
+    uv[i * 2] = x / hall.room.width + 0.5;
+    uv[i * 2 + 1] = z / hall.room.depth;
+  }
+  g.setAttribute('uv1', new THREE.BufferAttribute(uv, 2));
+  return g;
+}
+
+/** What stands off a surface: hidden once the camera is outside it, so you can still look in. */
+function Inside({ when, children }: { when: (camera: THREE.Vector3) => boolean; children: ReactNode }) {
+  const group = useRef<THREE.Group>(null);
+  const at = useMemo(() => new THREE.Vector3(), []);
+  const store = usePickerStore();
+  useFrame(({ camera }) => {
+    // Two compared seats are drawn by cameras of their own, both in the hall.
+    const seated = !!store.getState().compare?.second;
+    if (group.current) group.current.visible = seated || when(camera.getWorldPosition(at));
+  });
+  return <group ref={group}>{children}</group>;
+}
 
 /** Floor, walls and ceiling. Every surface faces inward, so from outside the hall
  * the nearest walls are back-face culled and you can look in like a dollhouse. */
-function Room({ hall, palette, carpet }: SceneProps & { carpet: Surface }) {
+function Room({ hall, palette, carpet, ceiling, maps }: SceneProps & { carpet: Surface; ceiling: CeilingPlan; maps: LightMaps }) {
   const { width: w, depth: d, height: h } = hall.room;
-  const sidePanels = Math.max(2, Math.round(d / PANEL_WIDTH));
-  const backPanels = Math.max(2, Math.round(w / PANEL_WIDTH));
-  const side = useWall(palette, sidePanels);
-  const back = useWall(palette, backPanels);
-  const floor = usePlaneInMeters(w, d);
-  const ceiling = useMemo(() => repeatSurface(createCeilingTile(palette.ceiling), w / CEILING_TILE, d / CEILING_TILE), [palette.ceiling, w, d]);
-  useDisposeOnChange(ceiling.map, ceiling.normalMap);
+  const felt = useFelt();
+  const flat = usePlaneInMeters(w, d);
+  const floor = useMemo(() => onPlan(flat, hall, (i) => [flat.attributes.position!.getX(i), d / 2 - flat.attributes.position!.getY(i)]), [flat, hall, d]);
+  const parts = useMemo(
+    () => ({
+      left: buildPanels(d, h, 7),
+      right: buildPanels(d, h, 91),
+      back: buildPanels(w, h, 33),
+      leftLamps: buildLamps(hall, -1),
+      rightLamps: buildLamps(hall, 1),
+      skirting: block(d, 0.15, 0.03, 0, -h / 2 + 0.075, 0.015),
+    }),
+    [hall, w, d, h],
+  );
+  useDisposeOnChange(parts.left, parts.right, parts.back, parts.leftLamps.metal, parts.leftLamps.glow, parts.rightLamps.metal, parts.rightLamps.glow, parts.skirting);
 
-  const sconceColor = useMemo(() => glow(palette.sconce, 2.2), [palette.sconce]);
-  const sconceMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: sconceColor, toneMapped: false }), [sconceColor]);
-  const downlightColor = useMemo(() => glow(palette.sconce, 1.6), [palette.sconce]);
-  const downlightMaterial = useMemo(() => new THREE.MeshBasicMaterial({ color: downlightColor, toneMapped: false }), [downlightColor]);
-  useDisposeOnChange(sconceMaterial, downlightMaterial);
-  const backWall = useRef<THREE.MeshStandardMaterial>(null);
+  const lampColor = useMemo(() => glow(palette.sconce, 3.2), [palette.sconce]);
+  const lampFace = useMemo(() => new THREE.MeshBasicMaterial({ color: lampColor, toneMapped: false }), [lampColor]);
+  useDisposeOnChange(lampFace);
+  const faces = useRef(lampFace);
+  useEffect(() => {
+    faces.current = lampFace;
+  }, [lampFace]);
   const leftWall = useRef<THREE.MeshStandardMaterial>(null);
   const rightWall = useRef<THREE.MeshStandardMaterial>(null);
+  const floorMaterial = useRef<THREE.MeshStandardMaterial>(null);
   const houseLevel = useHouseLevel();
   useFrame(() => {
-    const k = houseLevel();
-    for (const m of [backWall.current, leftWall.current, rightWall.current]) {
-      if (m) m.emissiveIntensity = dimmed(0.55, DIMMED.wallGlow, k);
-    }
-    sconceMaterial.color.copy(sconceColor).multiplyScalar(dimmed(1, DIMMED.sconceFace, k));
-    downlightMaterial.color.copy(downlightColor).multiplyScalar(dimmed(1, DIMMED.sconceFace, k));
+    faces.current.color.copy(lampColor).multiplyScalar(dimmed(1, DIMMED.lampFace, houseLevel()));
+    for (const m of [leftWall.current, rightWall.current, floorMaterial.current]) if (m) m.lightMapIntensity = lampLight(houseLevel());
   });
 
-  const sconces = useMemo(() => {
-    const out: { position: [number, number, number]; rotationY: number }[] = [];
-    for (let i = 0; i < sidePanels; i++) {
-      const z = (d * (i + 0.5)) / sidePanels;
-      const y = h * SCONCE_HEIGHT;
-      if (y < floorYAt(hall.risers, w / 2, z) + 2) continue; // never at head height
-      out.push({ position: [-w / 2 + 0.03, y, z], rotationY: Math.PI / 2 });
-      out.push({ position: [w / 2 - 0.03, y, z], rotationY: -Math.PI / 2 });
-    }
-    return out;
-  }, [hall.risers, sidePanels, w, d, h]);
-
-  const downlights = useRef<THREE.InstancedMesh>(null);
-  const downlightSpots = useMemo(() => {
-    const out: [number, number][] = [];
-    const cols = Math.max(2, Math.round(w / DOWNLIGHT_SPACING));
-    const rows = Math.max(2, Math.round(d / DOWNLIGHT_SPACING));
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) out.push([-w / 2 + (w * (c + 0.5)) / cols, (d * (r + 0.5)) / rows]);
-    }
-    return out;
-  }, [w, d]);
+  const discs = useRef<THREE.InstancedMesh>(null);
+  const rims = useRef<THREE.InstancedMesh>(null);
   useLayoutEffect(() => {
-    const mesh = downlights.current;
-    if (!mesh) return;
     const m = new THREE.Matrix4();
-    downlightSpots.forEach(([x, z], i) => mesh.setMatrixAt(i, m.makeTranslation(x, h - 0.01, z)));
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-  }, [downlightSpots, h]);
-  const downlightDisc = useMemo(() => new THREE.CircleGeometry(0.09, 20).rotateX(Math.PI / 2), []);
-  useDisposeOnChange(downlightDisc);
+    for (const mesh of [discs.current, rims.current]) {
+      if (!mesh) continue;
+      ceiling.lamps.forEach(([x, z], i) => mesh.setMatrixAt(i, m.makeTranslation(x, ceiling.y - 0.004, z)));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.computeBoundingSphere();
+    }
+  }, [ceiling]);
+  const disc = useMemo(() => new THREE.CircleGeometry(0.075, 24).rotateX(Math.PI / 2), []);
+  const rim = useMemo(() => new THREE.TorusGeometry(0.085, 0.012, 6, 28).rotateX(Math.PI / 2), []);
+  useDisposeOnChange(disc, rim);
 
-  const wallMaterial = (surface: ReturnType<typeof useWall>, ref: Ref<THREE.MeshStandardMaterial>) => (
-    <meshStandardMaterial
-      ref={ref}
-      map={surface.map}
-      normalMap={surface.normalMap}
-      normalScale={[0.8, 0.8]}
-      emissiveMap={surface.wash}
-      emissive="#ffffff"
-      emissiveIntensity={0.55}
-      roughness={0.95}
-      envMapIntensity={0.25}
-    />
+  const wallColor = useMemo(() => new THREE.Color(palette.wall).multiplyScalar(felt.gain), [palette.wall, felt.gain]);
+  const raftColor = useMemo(() => new THREE.Color(palette.ceiling).multiplyScalar(felt.gain * 1.6), [palette.ceiling, felt.gain]);
+  const wall = (geometry: THREE.BufferGeometry, ref: RefObject<THREE.MeshStandardMaterial | null> | null, lightMap: THREE.Texture | null) => (
+    <mesh geometry={geometry} receiveShadow>
+      <meshStandardMaterial ref={ref} color={wallColor} map={felt.map} normalMap={felt.normalMap} lightMap={lightMap} vertexColors roughness={0.96} envMapIntensity={0.15} />
+    </mesh>
+  );
+  /** The wall itself, dark, seen in the gaps between its panels. */
+  const behind = (length: number) => (
+    <mesh>
+      <planeGeometry args={[length, h]} />
+      <meshStandardMaterial color={palette.wallPanelLine} roughness={1} envMapIntensity={0} />
+    </mesh>
+  );
+  const metal = <meshStandardMaterial color="#6b5a48" metalness={0.85} roughness={0.38} />;
+  const skirting = (
+    <mesh geometry={parts.skirting}>
+      <meshStandardMaterial color="#151213" roughness={0.5} />
+    </mesh>
   );
 
   return (
     <group>
-      <mesh geometry={floor} rotation-x={-Math.PI / 2} position={[0, 0, d / 2]}>
-        <meshStandardMaterial map={carpet.map} normalMap={carpet.normalMap} roughness={1} envMapIntensity={0.2} />
+      <mesh geometry={floor} rotation-x={-Math.PI / 2} position={[0, 0, d / 2]} receiveShadow>
+        <meshStandardMaterial ref={floorMaterial} map={carpet.map} normalMap={carpet.normalMap} lightMap={maps.floor} roughness={1} envMapIntensity={0.1} />
       </mesh>
       <mesh position={[0, h / 2, 0]}>
         <planeGeometry args={[w, h]} />
-        <meshStandardMaterial color={palette.maskBlack} roughness={1} />
+        <meshStandardMaterial color={palette.maskBlack} roughness={1} envMapIntensity={0} />
       </mesh>
-      <mesh position={[0, h / 2, d]} rotation-y={Math.PI}>
-        <planeGeometry args={[w, h]} />
-        {wallMaterial(back, backWall)}
-      </mesh>
-      <mesh position={[-w / 2, h / 2, d / 2]} rotation-y={Math.PI / 2}>
-        <planeGeometry args={[d, h]} />
-        {wallMaterial(side, leftWall)}
-      </mesh>
-      <mesh position={[w / 2, h / 2, d / 2]} rotation-y={-Math.PI / 2}>
-        <planeGeometry args={[d, h]} />
-        {wallMaterial(side, rightWall)}
-      </mesh>
+      <group position={[0, h / 2, d]} rotation-y={Math.PI}>
+        {behind(w)}
+        <Inside when={(c) => c.z < d}>{wall(parts.back, null, null)}</Inside>
+      </group>
+      <group position={[-w / 2, h / 2, d / 2]} rotation-y={Math.PI / 2}>
+        {behind(d)}
+        <Inside when={(c) => c.x > -w / 2}>
+          {wall(parts.left, leftWall, maps.left)}
+          {skirting}
+        </Inside>
+      </group>
+      <group position={[w / 2, h / 2, d / 2]} rotation-y={-Math.PI / 2}>
+        {behind(d)}
+        <Inside when={(c) => c.x < w / 2}>
+          {wall(parts.right, rightWall, maps.right)}
+          {skirting}
+        </Inside>
+      </group>
+      <Inside when={(c) => c.x > -w / 2}>
+        <mesh geometry={parts.leftLamps.metal}>{metal}</mesh>
+        <mesh geometry={parts.leftLamps.glow} material={lampFace} />
+      </Inside>
+      <Inside when={(c) => c.x < w / 2}>
+        <mesh geometry={parts.rightLamps.metal}>{metal}</mesh>
+        <mesh geometry={parts.rightLamps.glow} material={lampFace} />
+      </Inside>
       <mesh position={[0, h, d / 2]} rotation-x={Math.PI / 2}>
         <planeGeometry args={[w, d]} />
-        <meshStandardMaterial map={ceiling.map} normalMap={ceiling.normalMap} roughness={1} envMapIntensity={0.2} />
+        <meshStandardMaterial color={palette.ceiling} roughness={1} envMapIntensity={0} />
       </mesh>
-      <instancedMesh
-        ref={downlights}
-        args={[downlightDisc, downlightMaterial, downlightSpots.length]}
-        key={downlightSpots.length}
-      />
-      {sconces.map((s, i) => (
-        <mesh key={i} position={s.position} rotation-y={s.rotationY} material={sconceMaterial}>
-          <planeGeometry args={[0.12, 0.34]} />
+      <Inside when={(c) => c.y < h}>
+        <mesh geometry={ceiling.rafts}>
+          <meshStandardMaterial color={raftColor} map={felt.map} normalMap={felt.normalMap} roughness={1} envMapIntensity={0.1} />
         </mesh>
-      ))}
+        <instancedMesh ref={discs} args={[disc, lampFace, ceiling.lamps.length]} key={`d${ceiling.lamps.length}`} />
+        <instancedMesh ref={rims} args={[rim, undefined, ceiling.lamps.length]} key={`r${ceiling.lamps.length}`}>
+          <meshStandardMaterial color="#3a3536" metalness={0.6} roughness={0.45} />
+        </instancedMesh>
+      </Inside>
     </group>
   );
 }
 
-function Risers({ hall, palette, carpet }: SceneProps & { carpet: Surface }) {
-  const { tops, steps } = useMemo(() => buildRiserGeometry(hall), [hall]);
+function Risers({ hall, palette, carpet, maps }: SceneProps & { carpet: Surface; maps: LightMaps }) {
+  const { tops, steps } = useMemo(() => {
+    const built = buildRiserGeometry(hall);
+    const pos = built.tops.attributes.position!;
+    onPlan(built.tops, hall, (i) => [pos.getX(i), pos.getZ(i)]);
+    return built;
+  }, [hall]);
   const nosing = useMemo(() => buildNosingGeometry(hall), [hall]);
-  useDisposeOnChange(tops, steps, nosing);
+  const sides = useMemo(() => buildStandSides(hall), [hall]);
+  useDisposeOnChange(tops, steps, nosing, sides);
   const plaster = shared.plaster();
+  const material = useRef<THREE.MeshStandardMaterial>(null);
+  const houseLevel = useHouseLevel();
+  useFrame(() => {
+    if (material.current) material.current.lightMapIntensity = lampLight(houseLevel());
+  });
   return (
     <group>
-      <mesh geometry={tops}>
-        <meshStandardMaterial map={carpet.map} normalMap={carpet.normalMap} roughness={1} envMapIntensity={0.2} />
+      <mesh geometry={tops} receiveShadow castShadow>
+        <meshStandardMaterial
+          ref={material}
+          map={carpet.map}
+          normalMap={carpet.normalMap}
+          lightMap={maps.floor}
+          roughness={1}
+          envMapIntensity={0.1}
+          shadowSide={THREE.DoubleSide}
+        />
       </mesh>
-      <mesh geometry={steps}>
-        <meshStandardMaterial color={palette.stepFace} map={plaster.map} normalMap={plaster.normalMap} roughness={0.85} />
+      <mesh geometry={sides}>
+        <meshBasicMaterial color="#0b0a0c" />
+      </mesh>
+      <mesh geometry={steps} receiveShadow castShadow>
+        <meshStandardMaterial color={palette.stepFace} map={plaster.map} normalMap={plaster.normalMap} roughness={0.85} envMapIntensity={0.2} />
       </mesh>
       {/* Brushed aluminium on every step edge. */}
       <mesh geometry={nosing}>
@@ -395,21 +537,17 @@ function CinemaScreen({ hall, palette }: SceneProps) {
     const velour = shared.velour();
     return new THREE.MeshPhysicalMaterial({
       color: palette.drape,
-      roughness: 0.95,
-      sheen: 1,
-      sheenRoughness: 0.4,
-      sheenColor: new THREE.Color(palette.drape).lerp(new THREE.Color('#ffffff'), 0.35),
+      roughness: 1,
+      sheen: 0.35,
+      sheenRoughness: 0.6,
+      sheenColor: palette.drape,
+      envMapIntensity: 0.2,
       normalMap: velour.normalMap,
       normalScale: new THREE.Vector2(0.4, 0.4),
       side: THREE.FrontSide,
     });
   }, [palette.drape]);
-  const velvetBack = useMemo(() => {
-    const m = velvet.clone();
-    m.side = THREE.BackSide;
-    return m;
-  }, [velvet]);
-  useDisposeOnChange(geometry, slide, drape, velvet, velvetBack);
+  useDisposeOnChange(geometry, slide, drape, velvet);
   const drapeZ = Math.max(0.12, screen.z - 0.35);
   // Seen from the screen end, the fold edges would show as slivers over the seats.
   const drapes = useRef<THREE.Group>(null);
@@ -421,7 +559,7 @@ function CinemaScreen({ hall, palette }: SceneProps) {
       {/* Black masking around the screen. */}
       <mesh position={[0, screen.bottomY + screen.height / 2, Math.max(0.02, screen.z - 0.06)]}>
         <planeGeometry args={[screen.width + 0.7, screen.height + 0.7]} />
-        <meshBasicMaterial color={palette.maskBlack} />
+        <meshBasicMaterial color="#030304" />
       </mesh>
       {/* Self-lit: unaffected by room lights. */}
       <mesh geometry={geometry}>
@@ -429,38 +567,20 @@ function CinemaScreen({ hall, palette }: SceneProps) {
       </mesh>
       {/* Velvet drapes on both sides of the screen. */}
       <group ref={drapes}>
-        <mesh geometry={drape} position={[-room.width / 2, 0, drapeZ]} material={velvet} />
-        {/* Mirrored with scale-x, so its audience-facing side is the back face. */}
-        <mesh geometry={drape} position={[room.width / 2, 0, drapeZ]} scale-x={-1} material={velvetBack} />
+        <mesh geometry={drape} position={[-room.width / 2, 0, drapeZ]} material={velvet} castShadow receiveShadow />
+        <mesh geometry={drape} position={[room.width / 2, 0, drapeZ]} scale-x={-1} material={velvet} castShadow receiveShadow />
       </group>
     </group>
   );
 }
 
-/** The projector beam crossing the room from the booth port to the screen. */
-function ProjectorBeam({ hall, palette }: SceneProps) {
-  const apex = useMemo(
-    () => new THREE.Vector3(0, hall.room.height - 0.9, hall.room.depth - 0.05),
-    [hall.room.height, hall.room.depth],
-  );
-  const geometry = useMemo(() => buildBeamGeometry(apex, hall.screen), [apex, hall.screen]);
-  const material = useMemo(() => createBeamMaterial(palette.beam), [palette.beam]);
-  useDisposeOnChange(geometry, material);
-  const houseLevel = useHouseLevel();
-  const beam = useRef<THREE.Mesh>(null);
-  useFrame(() => {
-    const uniform = (beam.current?.material as THREE.ShaderMaterial | undefined)?.uniforms.uIntensity;
-    if (uniform) uniform.value = dimmed(BEAM_INTENSITY, DIMMED.beam, houseLevel());
-  });
+/** The window of the projection booth, lit, high on the back wall. */
+function ProjectorPort({ hall, palette }: SceneProps) {
   return (
-    <group>
-      <mesh ref={beam} geometry={geometry} material={material} renderOrder={10} />
-      {/* The booth port on the back wall. */}
-      <mesh position={[apex.x, apex.y, apex.z - 0.01]} rotation-y={Math.PI}>
-        <planeGeometry args={[0.5, 0.3]} />
-        <meshBasicMaterial color={glow(palette.beam, 2.5)} toneMapped={false} />
-      </mesh>
-    </group>
+    <mesh position={[0, hall.room.height - 0.9, hall.room.depth - 0.06]} rotation-y={Math.PI}>
+      <planeGeometry args={[0.5, 0.3]} />
+      <meshBasicMaterial color={glow(palette.projector, 2.5)} toneMapped={false} />
+    </mesh>
   );
 }
 
@@ -515,7 +635,7 @@ function Pillar({ position, size, color, outlineColor }: { position: Vec3; size:
     if (outline.current) outline.current.opacity = (1 - m.opacity) * 0.8;
   });
   return (
-    <mesh position={position}>
+    <mesh position={position} castShadow receiveShadow>
       <boxGeometry args={size} />
       <meshStandardMaterial ref={material} color={color} map={plaster.map} normalMap={plaster.normalMap} roughness={0.8} transparent />
       <lineSegments geometry={edges}>
@@ -539,8 +659,8 @@ function wallFacing(hall: Hall, exit: Exit): { rotationY: number; inward: [numbe
 function Exits({ hall, palette }: SceneProps) {
   const texture = useMemo(() => createExitSignTexture(palette.exitSign), [palette.exitSign]);
   const sign = useMemo(() => new THREE.MeshBasicMaterial({ map: texture, color: glow('#ffffff', 1.8), toneMapped: false }), [texture]);
-  const doors = useMemo(() => createDoors('#34333b'), []);
-  useDisposeOnChange(texture, sign, doors.map, doors.normalMap);
+  const door = useMemo(() => buildDoor(), []);
+  useDisposeOnChange(texture, sign, door.leaf, door.metal, door.glass);
   const houseLevel = useHouseLevel();
   useFrame(() => {
     sign.color.setScalar(dimmed(1.8, DIMMED.exitSign, houseLevel()));
@@ -552,22 +672,33 @@ function Exits({ hall, palette }: SceneProps) {
         const [x, y, z] = exit.position;
         const at = (dy: number, off: number): [number, number, number] => [x + inward[0] * off, y + dy, z + inward[2] * off];
         return (
-          <group key={i}>
-            <mesh position={at(1.05, 0.012)} rotation-y={rotationY}>
-              <planeGeometry args={[1.1, 2.1]} />
-              <meshStandardMaterial map={doors.map} normalMap={doors.normalMap} roughness={0.55} metalness={0.3} envMapIntensity={0.5} />
-            </mesh>
-            <mesh position={at(2.4, 0.03)} rotation-y={rotationY} material={sign}>
+          <Inside key={i} when={(c) => (c.x - x) * inward[0] + (c.z - z) * inward[2] > 0}>
+            <group position={exit.position} rotation-y={rotationY}>
+              <mesh geometry={door.leaf}>
+                <meshStandardMaterial color="#5a3f38" roughness={0.5} envMapIntensity={0.4} />
+              </mesh>
+              <mesh geometry={door.metal}>
+                <meshStandardMaterial color="#a39c94" metalness={0.9} roughness={0.35} />
+              </mesh>
+              <mesh geometry={door.glass}>
+                <meshStandardMaterial color="#07080a" roughness={0.12} envMapIntensity={1.4} />
+              </mesh>
+              <mesh position={[0, 2.46, 0.09]}>
+                <boxGeometry args={[0.54, 0.28, 0.07]} />
+                <meshStandardMaterial color="#121214" roughness={0.5} />
+              </mesh>
+            </group>
+            <mesh position={at(2.46, 0.128)} rotation-y={rotationY} material={sign}>
               <planeGeometry args={[0.5, 0.25]} />
             </mesh>
-          </group>
+          </Inside>
         );
       })}
     </group>
   );
 }
 
-function Speakers({ hall, palette }: SceneProps) {
+function Speakers({ hall }: SceneProps) {
   const surrounds = hall.speakers.filter((s) => !['L', 'C', 'R'].includes(s.channel));
   const grille = useMemo(() => repeatSurface(createGrille(), 0.38 / 0.04, 0.55 / 0.04), []);
   useDisposeOnChange(grille.map, grille.normalMap);
@@ -577,13 +708,23 @@ function Speakers({ hall, palette }: SceneProps) {
         const [x, , z] = s.position;
         const onSideWall = Math.abs(Math.abs(x) - (hall.room.width / 2 - 0.1)) < 0.05;
         const rotationY = onSideWall ? (x < 0 ? Math.PI / 2 : -Math.PI / 2) : z > hall.room.depth / 2 ? Math.PI : 0;
-        // A flat grille facing into the room: like the walls, it is culled when
-        // seen from outside, so it never floats over the seats in the overview.
+        const inward: [number, number] = [Math.sin(rotationY), Math.cos(rotationY)];
         return (
-          <mesh key={s.id} position={s.position} rotation-y={rotationY}>
-            <planeGeometry args={[0.38, 0.55]} />
-            <meshStandardMaterial color={palette.speaker} map={grille.map} normalMap={grille.normalMap} roughness={0.85} />
-          </mesh>
+          <Inside key={s.id} when={(c) => (c.x - x) * inward[0] + (c.z - z) * inward[1] > 0}>
+            <group position={s.position} rotation={[0, rotationY, 0]}>
+              {/* A cabinet leaning down at the seats, on its bracket. */}
+              <group rotation-x={0.2} position-z={0.14}>
+                <mesh>
+                  <boxGeometry args={[0.42, 0.6, 0.24]} />
+                  <meshStandardMaterial color="#232124" roughness={0.6} />
+                </mesh>
+                <mesh position-z={0.123}>
+                  <planeGeometry args={[0.38, 0.55]} />
+                  <meshStandardMaterial color="#3a373b" map={grille.map} normalMap={grille.normalMap} roughness={0.85} />
+                </mesh>
+              </group>
+            </group>
+          </Inside>
         );
       })}
     </group>

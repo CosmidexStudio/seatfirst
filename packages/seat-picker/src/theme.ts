@@ -30,7 +30,7 @@ export interface ScenePalette {
   screenTop: string;
   screenBottom: string;
   screenText: string;
-  beam: string;
+  projector: string;
   pillar: string;
   railing: string;
   speaker: string;
@@ -54,28 +54,28 @@ export interface ScenePalette {
 const dark: ScenePalette = {
   background: '#0a0b0f',
   fog: '#0d0e13',
-  carpet: '#1f1c22',
-  carpetPattern: '#29252d',
-  carpetAccent: '#3d2630',
-  ceiling: '#111216',
+  carpet: '#4a3b40',
+  carpetPattern: '#5c4a4f',
+  carpetAccent: '#8a4450',
+  ceiling: '#2b2627',
   riser: '#24232a',
-  stepFace: '#141419',
+  stepFace: '#2c2628',
   stepLed: '#ffb867',
-  wall: '#1e1d23',
-  wallPanelLine: '#16161b',
-  wallWash: '#ffbe7a',
-  maskBlack: '#050507',
-  drape: '#5e1426',
+  wall: '#66605a',
+  wallPanelLine: '#0e0b0c',
+  wallWash: '#ffd6a6',
+  maskBlack: '#0c0b0d',
+  drape: '#5a1522',
   screenTop: '#283552',
   screenBottom: '#0e1322',
   screenText: '#e3e9f7',
-  beam: '#b9d4ff',
+  projector: '#b9d4ff',
   pillar: '#29282f',
   railing: '#b9c0cc',
   speaker: '#0a0a0d',
   exitSign: '#36f08c',
-  sconce: '#ffd29a',
-  seatFrame: '#141317',
+  sconce: '#ffe2c0',
+  seatFrame: '#2b2628',
   seat: {
     available: '#c7354d',
     selected: '#ffe2a0',

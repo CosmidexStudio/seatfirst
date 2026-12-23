@@ -8,6 +8,7 @@ import { Effects } from '../scene/Effects';
 import { HallScene } from '../scene/HallScene';
 import { buildScreenGeometry } from '../scene/builders';
 import { useDisposeOnChange } from '../scene/dispose';
+import { sceneLight } from '../scene/HallLight';
 import { isLowEnd } from '../scene/quality';
 import { HallDataContext, PickerStoreContext, ShowContext, useHallData } from '../state/context';
 import { buildHallData } from '../state/hallData';
@@ -35,7 +36,8 @@ export interface HallScreeningProps {
 /** The lights are half down, as they are before a film, so the room takes its color from the screen. */
 const HOUSE = 0.55;
 /** Light a full screen throws into the room. */
-const SCREEN_LIGHT = 14;
+const SCREEN_LIGHT = 8;
+const WHITE = new THREE.Color(1, 1, 1);
 /** Makes up for what the film-like tone curve takes from the picture. */
 const PICTURE_GAIN = 1.12;
 
@@ -62,6 +64,7 @@ export function HallScreening({ hall, seat, slides, current, onReady, className 
           <Canvas
             className={className}
             frameloop="demand"
+            shadows={lowEnd ? false : 'percentage'}
             dpr={sharpest * DETAIL_STEPS[detail]!}
             camera={{ fov: 55, near: 0.1, far: 250 }}
             gl={{ antialias: lowEnd, powerPreference: 'high-performance' }}
@@ -77,7 +80,7 @@ export function HallScreening({ hall, seat, slides, current, onReady, className 
               onReady={onReady}
               onSlow={() => setDetail((d) => Math.min(d + 1, DETAIL_STEPS.length - 1))}
             />
-            <HallScene hall={hall} palette={palette} beam={false} />
+            <HallScene hall={hall} palette={palette} />
             <ShowScene show={show} />
             {!lowEnd && <Effects key={detail} />}
           </Canvas>
@@ -95,7 +98,8 @@ interface ScreeningProps extends Pick<HallScreeningProps, 'seat' | 'slides' | 'c
 /** The seated camera, the pictures on the screen, and the light they throw. */
 function Screening({ seat, slides, current, reducedMotion, onReady, onSlow }: ScreeningProps) {
   const { hall, seatById } = useHallData();
-  const { screen, room } = hall;
+  const { screen } = hall;
+  const scene = useThree((s) => s.scene);
   const invalidate = useThree((s) => s.invalidate);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
   const pose = useMemo(() => seatPose(hall, seatById.get(seat) ?? hall.seats[0]!, aspect), [hall, seatById, seat, aspect]);
@@ -126,7 +130,7 @@ function Screening({ seat, slides, current, reducedMotion, onReady, onSlow }: Sc
       for (const p of pictures) p.texture.dispose();
     };
   }, [pictures, invalidate]);
-  const glows = useMemo(() => slides.map((s) => new THREE.Color(s.glow)), [slides]);
+  const glows = useMemo(() => slides.map((s) => new THREE.Color(s.glow).lerp(WHITE, 0.4)), [slides]);
 
   const head = useRef({ x: 0, y: 0, toX: 0, toY: 0 });
   useEffect(() => {
@@ -147,10 +151,7 @@ function Screening({ seat, slides, current, reducedMotion, onReady, onSlow }: Sc
   }, [onReady]);
 
   const meshes = useRef<(THREE.Mesh | null)[]>([]);
-  const light = useRef<THREE.RectAreaLight>(null);
-  useEffect(() => {
-    light.current?.lookAt(0, screen.bottomY + screen.height / 2, room.depth);
-  }, [screen, room.depth]);
+  useEffect(() => () => sceneLight(scene).remove('pictures'), [scene]);
 
   const levels = useRef<number[]>([]);
   const frames = useRef(0);
@@ -191,8 +192,10 @@ function Screening({ seat, slides, current, reducedMotion, onReady, onSlow }: Sc
       mesh.renderOrder = i === now ? 5.1 : 5;
     });
     if (loaded && at < 1) moving = true;
-    if (light.current && glows[now]) {
-      const c = light.current.color;
+    if (glows[now]) {
+      const light = sceneLight(scene).source('pictures');
+      light.intensity = SCREEN_LIGHT;
+      const c = light.color;
       if (first || reducedMotion) c.copy(glows[now]);
       else c.lerp(glows[now], 1 - Math.exp(-6 * delta));
       if (Math.abs(c.r - glows[now].r) + Math.abs(c.g - glows[now].g) + Math.abs(c.b - glows[now].b) > 0.01) moving = true;
@@ -201,7 +204,7 @@ function Screening({ seat, slides, current, reducedMotion, onReady, onSlow }: Sc
     if (moving && wasMoving.current && frames.current >= 3 && pace.current(rawDelta * 1000)) onSlow();
     wasMoving.current = moving;
     // Two frames in, the textures are up and the shaders are built.
-    if (loaded && frames.current < 3) {
+    if (loaded && frames.current < 3 && sceneLight(scene).ready) {
       frames.current++;
       moving = true;
       if (frames.current === 3) ready.current?.();
@@ -224,13 +227,6 @@ function Screening({ seat, slides, current, reducedMotion, onReady, onSlow }: Sc
           <meshBasicMaterial map={p.texture} color={[PICTURE_GAIN, PICTURE_GAIN, PICTURE_GAIN]} transparent opacity={0} toneMapped={false} depthWrite={false} />
         </mesh>
       ))}
-      <rectAreaLight
-        ref={light}
-        width={screen.width}
-        height={screen.height}
-        intensity={SCREEN_LIGHT}
-        position={[0, screen.bottomY + screen.height / 2, screen.z + 0.4]}
-      />
     </group>
   );
 }

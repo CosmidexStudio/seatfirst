@@ -18,6 +18,7 @@ import {
 import { CameraRig } from "./scene/CameraRig";
 import { isLowEnd } from "./scene/quality";
 import { HallScene } from "./scene/HallScene";
+import { sceneLight } from "./scene/HallLight";
 import { TooltipTracker, type TooltipPlacement } from "./scene/Seats";
 import { overviewView } from "./scene/views";
 import { seatLabel } from "./selection/navigation";
@@ -456,6 +457,7 @@ function HallView3D({
         }}
       >
         <Canvas
+          shadows={lowEnd ? false : "percentage"}
           dpr={lowEnd ? [1, 1.5] : [1, 2]}
           frameloop={active ? "always" : "never"}
           camera={{
@@ -531,8 +533,9 @@ function HallView3D({
 /** Says when the hall is on screen: the first frame builds textures and shaders, and the next ones show them. */
 function FirstFrames({ onDrawn }: { onDrawn: () => void }) {
   const left = useRef(3);
-  useFrame(() => {
-    if (--left.current === 0) onDrawn();
+  useFrame(({ scene }) => {
+    // The hall's light is measured first.
+    if (sceneLight(scene).ready && --left.current === 0) onDrawn();
   });
   return null;
 }

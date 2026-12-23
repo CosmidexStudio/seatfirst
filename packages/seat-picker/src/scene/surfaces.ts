@@ -146,26 +146,6 @@ function grayMap(values: Field, w: number, h: number, srgb: boolean): THREE.Canv
   );
 }
 
-/** Color map: a palette color shaded by a field in [0, 1] (0.5 = the color itself). */
-function shadedMap(base: string, shade: Field, w: number, h: number, amount: number): THREE.CanvasTexture {
-  const c = new THREE.Color(base);
-  const rgb = [c.r, c.g, c.b].map((v) => Math.pow(v, 1 / 2.2) * 255) as [number, number, number];
-  return pixels(
-    w,
-    h,
-    (d) => {
-      for (let i = 0; i < shade.length; i++) {
-        const k = 1 + (shade[i]! - 0.5) * 2 * amount;
-        d[i * 4] = rgb[0] * k;
-        d[i * 4 + 1] = rgb[1] * k;
-        d[i * 4 + 2] = rgb[2] * k;
-        d[i * 4 + 3] = 255;
-      }
-    },
-    true,
-  );
-}
-
 export interface Surface {
   map?: THREE.Texture;
   normalMap?: THREE.Texture;
@@ -233,13 +213,17 @@ export const SEAT_TEXTURE_TILE = 0.32;
 
 /**
  * Cinema carpet, one tile per `CARPET_TILE` meters: a lattice of thin lines
- * with small medallions where they cross, woven into a tufted pile.
+ * with small medallions where they cross, woven into a tufted pile. `photo`
+ * is a tile of real pile, laid twice across, in place of a drawn one.
  */
-export function createCarpet(base: string, pattern: string, accent: string): Surface {
+export function createCarpet(base: string, pattern: string, accent: string, photo?: CanvasImageSource): Surface {
   const N = 512;
+  /** The photo needs twice the pixels; the pattern is drawn to the same plan. */
+  const S = photo ? 2 : 1;
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = N;
+  canvas.width = canvas.height = N * S;
   const ctx = canvas.getContext('2d')!;
+  ctx.scale(S, S);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, N, N);
   // The lattice, drawn three times over so it wraps across the tile edges.
@@ -289,6 +273,12 @@ export function createCarpet(base: string, pattern: string, accent: string): Sur
     ctx.fill();
   }
 
+  if (photo) {
+    ctx.globalCompositeOperation = 'multiply';
+    for (const x of [0, N / 2]) for (const y of [0, N / 2]) ctx.drawImage(photo, x, y, N / 2, N / 2);
+    return { map: toTexture(canvas, true) };
+  }
+
   // Pile: each pixel's color varies a little, like tufts catching the light.
   const pile = field(N, N, (u, v) => fbm(u, v, 128, 2, 21));
   const patch = field(N, N, (u, v) => fbm(u, v, 6, 3, 23));
@@ -305,56 +295,6 @@ export function createCarpet(base: string, pattern: string, accent: string): Sur
 }
 
 export const CARPET_TILE = 1.2;
-
-/**
- * Acoustic wall panel, one panel per tile across and the full wall height
- * down: fabric over a frame, with beveled grooves between panels.
- */
-export function createWallPanel(wall: string, line: string): Surface {
-  const W = 256;
-  const H = 1024;
-  const fabric = field(W, H, (u, v) => fbm(u, v, 64, 2, 31, 256));
-  const mottle = field(W, H, (u, v) => fbm(u, v, 2, 4, 33, 8));
-  const bevel = 7;
-  const edge = (x: number) => Math.min(1, Math.min(x, W - 1 - x) / bevel);
-  const height = field(W, H, (_u, _v, x, y) => edge(x) * 1.2 + fabric[y * W + x]! * 0.18);
-  const lineColor = new THREE.Color(line);
-  const wallColor = new THREE.Color(wall);
-  const map = pixels(
-    W,
-    H,
-    (d) => {
-      const c = new THREE.Color();
-      for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          const i = y * W + x;
-          c.copy(lineColor).lerp(wallColor, edge(x));
-          const k = 0.86 + 0.16 * fabric[i]! + 0.14 * (mottle[i]! - 0.5);
-          d[i * 4] = Math.pow(c.r, 1 / 2.2) * 255 * k;
-          d[i * 4 + 1] = Math.pow(c.g, 1 / 2.2) * 255 * k;
-          d[i * 4 + 2] = Math.pow(c.b, 1 / 2.2) * 255 * k;
-          d[i * 4 + 3] = 255;
-        }
-      }
-    },
-    true,
-  );
-  return { map, normalMap: normalMap(height, W, H, 1.5) };
-}
-
-/** Ceiling: dark acoustic tiles in a grid, one tile per `CEILING_TILE` meters. */
-export function createCeilingTile(color: string): Surface {
-  const N = 128;
-  const speckle = field(N, N, (u, v) => fbm(u, v, 32, 2, 41));
-  const groove = (x: number) => Math.min(1, Math.min(x, N - 1 - x) / 3);
-  const height = field(N, N, (_u, _v, x, y) => Math.min(groove(x), groove(y)) + speckle[y * N + x]! * 0.3);
-  return {
-    map: shadedMap(color, field(N, N, (_u, _v, x, y) => speckle[y * N + x]! * 0.6 + 0.4 * Math.min(groove(x), groove(y))), N, N, 0.5),
-    normalMap: normalMap(height, N, N, 0.8),
-  };
-}
-
-export const CEILING_TILE = 1.2;
 
 /** Painted plaster or concrete: pillars and step faces. */
 export function createPlaster(): Surface {
@@ -388,34 +328,6 @@ export function createGrille(): Surface {
     ),
     normalMap: normalMap(height, N, N, 1.5),
   };
-}
-
-/**
- * A pair of exit doors (1.1 x 2.1 m) seen face on: frame, two leaves with
- * push bars and kick plates. Drawn flat; the normal map gives it depth.
- */
-export function createDoors(color: string): Surface {
-  const W = 256;
-  const H = 512;
-  const px = (m: number) => (m / 1.1) * W;
-  const py = (m: number) => H - (m / 2.1) * H;
-  const inRect = (x: number, y: number, x0: number, y0: number, x1: number, y1: number) => x >= x0 && x <= x1 && y >= y0 && y <= y1;
-  const frame = px(0.06);
-  const height = field(W, H, (_u, _v, x, y) => {
-    if (x < frame || x > W - frame || y < H - py(2.1) + frame) return 1; // frame stands proud
-    if (Math.abs(x - W / 2) < 2) return 0.2; // the gap between the leaves
-    if (inRect(x, y, px(0.1), py(1.06), px(1.0), py(0.98))) return 1.1; // push bars
-    if (inRect(x, y, frame + 4, py(0.25), W - frame - 4, H)) return 0.8; // kick plates
-    return 0.6;
-  });
-  const tone = field(W, H, (_u, _v, x, y) => {
-    const h = height[y * W + x]!;
-    if (h >= 1.1) return 0.9; // brushed bars catch the light
-    if (Math.abs(h - 0.8) < 0.01) return 0.65;
-    if (h === 1) return 0.35;
-    return 0.5;
-  });
-  return { map: shadedMap(color, tone, W, H, 0.8), normalMap: normalMap(height, W, H, 3) };
 }
 
 /** Soft contact shadow: a rounded rectangle fading out to its edges (white = dark). */

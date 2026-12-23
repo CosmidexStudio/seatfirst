@@ -8,6 +8,7 @@ import { Effects } from '../scene/Effects';
 import { HallScene } from '../scene/HallScene';
 import { buildScreenGeometry } from '../scene/builders';
 import { useDisposeOnChange } from '../scene/dispose';
+import { sceneLight } from '../scene/HallLight';
 import { isLowEnd } from '../scene/quality';
 import { HallDataContext, PickerStoreContext, ShowContext, useHallData, usePickerStore } from '../state/context';
 import { buildHallData } from '../state/hallData';
@@ -86,6 +87,7 @@ export function HallTour({ hall, stops, progress, sit = null, trailerSrc, pickab
           <Canvas
             className={className}
             frameloop="demand"
+            shadows={lowEnd ? false : 'percentage'}
             dpr={sharpest * DETAIL_STEPS[detail]!}
             camera={{ fov: 55, near: 0.1, far: 250 }}
             gl={{ antialias: lowEnd, powerPreference: 'high-performance' }}
@@ -96,7 +98,7 @@ export function HallTour({ hall, stops, progress, sit = null, trailerSrc, pickab
             <TourRig hallRef={hallRef} lightingRef={lightingRef} show={show} stops={stops} progress={progress} sit={sit} reducedMotion={reducedMotion} onReady={onReady} onSlow={() => setDetail((d) => Math.min(d + 1, DETAIL_STEPS.length - 1))} />
             {/* Sinks flat when the hall becomes a drawing. */}
             <group ref={hallRef}>
-              <HallScene hall={hall} palette={palette} beam={false} />
+              <HallScene hall={hall} palette={palette} />
               <TourSlides show={show} stops={stops} progress={progress} look={look} reducedMotion={reducedMotion} />
               <ShowScene show={show} />
             </group>
@@ -268,7 +270,7 @@ function TourRig({ lightingRef, show, stops, progress, sit, reducedMotion, onRea
   const middle = useMemo(() => new THREE.Vector3(0, 0, hall.room.depth * 0.45), [hall]);
   const turn = useMemo(() => new THREE.Quaternion(), []);
   const euler = useMemo(() => new THREE.Euler(0, 0, 0, 'YXZ'), []);
-  useFrame(({ camera }, rawDelta) => {
+  useFrame(({ camera, scene }, rawDelta) => {
     // After a rest the first delta is as long as the rest was.
     const delta = Math.min(rawDelta, 1 / 20);
     const wanted = progress();
@@ -336,7 +338,8 @@ function TourRig({ lightingRef, show, stops, progress, sit, reducedMotion, onRea
     wasMoving.current = moving;
 
     // Two frames in, the textures are up and the shaders are built.
-    if (frames.current < 3) {
+    // The light is measured first; the hall isn't shown without it.
+    if (frames.current < 3 && sceneLight(scene).ready) {
       frames.current++;
       moving = true;
       if (frames.current === 3) ready.current?.();
@@ -383,6 +386,7 @@ function Drawing({ hallRef, stops, progress, paper, reducedMotion }: Pick<RigPro
 
 /** Light a full screen of slide throws into the room. */
 const SLIDE_LIGHT = 6;
+const WHITE = new THREE.Color(1, 1, 1);
 
 /** Makes up for what the film-like tone curve takes from a bright flat color. */
 const SLIDE_GAIN = 1.3;
@@ -390,8 +394,9 @@ const SLIDE_GAIN = 1.3;
 /** The words on the screen, one slide per stop, and the light they throw into the hall. */
 function TourSlides({ show, stops, progress, look, reducedMotion }: Pick<RigProps, 'show' | 'stops' | 'progress' | 'reducedMotion'> & { look: SlideLook }) {
   const { hall } = useHallData();
-  const { screen, room } = hall;
+  const { screen } = hall;
   const invalidate = useThree((s) => s.invalidate);
+  const scene = useThree((s) => s.scene);
   const geometry = useMemo(() => buildScreenGeometry(screen), [screen]);
   useDisposeOnChange(geometry);
   const slides = useMemo(
@@ -411,11 +416,9 @@ function TourSlides({ show, stops, progress, look, reducedMotion }: Pick<RigProp
     };
   }, [slides, look.font, invalidate]);
 
+  const glow = useMemo(() => new THREE.Color(look.background).lerp(WHITE, 0.3), [look.background]);
   const materials = useRef<(THREE.MeshBasicMaterial | null)[]>([]);
-  const light = useRef<THREE.RectAreaLight>(null);
-  useEffect(() => {
-    light.current?.lookAt(0, screen.bottomY + screen.height / 2, room.depth);
-  }, [screen, room.depth]);
+  useEffect(() => () => sceneLight(scene).remove('slides'), [scene]);
 
   const shown = useRef<number | null>(null);
   useFrame((_, delta) => {
@@ -427,7 +430,9 @@ function TourSlides({ show, stops, progress, look, reducedMotion }: Pick<RigProp
       m.opacity = slideOpacity(stops, leg, i);
       m.visible = m.opacity > 0.001;
     });
-    if (light.current) light.current.intensity = SLIDE_LIGHT * show.houseLevel();
+    const light = sceneLight(scene).source('slides');
+    light.color.copy(glow);
+    light.intensity = SLIDE_LIGHT * show.houseLevel();
   }, -1);
 
   return (
@@ -449,14 +454,6 @@ function TourSlides({ show, stops, progress, look, reducedMotion }: Pick<RigProp
           </mesh>
         ) : null,
       )}
-      <rectAreaLight
-        ref={light}
-        width={screen.width}
-        height={screen.height}
-        color={look.background}
-        intensity={SLIDE_LIGHT}
-        position={[0, screen.bottomY + screen.height / 2, screen.z + 0.4]}
-      />
     </group>
   );
 }

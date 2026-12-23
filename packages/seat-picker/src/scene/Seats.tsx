@@ -7,6 +7,7 @@ import { useHallData, usePicker, usePickerStore } from '../state/context';
 import type { ScenePalette } from '../theme';
 import type { Seat, SeatType } from '../types';
 import { isLowEnd } from './quality';
+import { PHOTO_GAIN, usePhotos } from './photos';
 import { buildSeatModel } from './seatModels';
 import { shared } from './surfaces';
 import { useDisposeOnChange } from './dispose';
@@ -83,10 +84,14 @@ function SeatTypeInstances({ type, seats }: { type: SeatType; seats: Seat[] }) {
   const trimRef = useRef<THREE.InstancedMesh>(null);
   const shadowRef = useRef<THREE.InstancedMesh>(null);
   const lastClick = useRef<{ id: string; toggled: boolean } | null>(null);
-  const model = useMemo(() => buildSeatModel(type, isLowEnd() ? 0.6 : 1), [type]);
+  // Fewer triangles each when there are many: no more is seen of any one of them.
+  const detail = isLowEnd() ? 0.5 : seats.length > 300 ? 0.5 : seats.length > 60 ? 0.7 : 1;
+  const model = useMemo(() => buildSeatModel(type, detail), [type, detail]);
   useDisposeOnChange(model.frame, model.fabric, model.trim);
   const leatherSeat = type === 'recliner' || type === 'couch';
-  const surface = leatherSeat ? shared.leather() : shared.velour();
+  const photos = usePhotos();
+  const surface = photos ? (leatherSeat ? photos.leather : photos.velvet) : leatherSeat ? shared.leather() : shared.velour();
+  const gain = photos ? PHOTO_GAIN : 1.15;
   const shadowMap = shared.shadow();
   const shadowPlane = useMemo(() => {
     if (!model.shadow) return null;
@@ -186,35 +191,38 @@ function SeatTypeInstances({ type, seats }: { type: SeatType; seats: Seat[] }) {
       onDoubleClick={onDoubleClick}
     >
       {/* Molded plastic: a soft satin sheen. */}
-      <instancedMesh ref={frameRef} args={[model.frame, undefined, seats.length]}>
-        <meshStandardMaterial color={palette.seatFrame} roughness={0.55} metalness={0} envMapIntensity={0.6} />
+      <instancedMesh ref={frameRef} args={[model.frame, undefined, seats.length]} castShadow receiveShadow>
+        <meshStandardMaterial color={palette.seatFrame} vertexColors roughness={0.48} metalness={0} envMapIntensity={0.6} />
       </instancedMesh>
-      <instancedMesh ref={fabricRef} args={[model.fabric, undefined, seats.length]}>
+      <instancedMesh ref={fabricRef} args={[model.fabric, undefined, seats.length]} castShadow receiveShadow>
         {leatherSeat ? (
           <meshStandardMaterial
+            color={[gain, gain, gain]}
+            vertexColors
             map={surface.map}
             normalMap={surface.normalMap}
-            normalScale={[0.22, 0.22]}
-            roughnessMap={surface.roughnessMap}
-            roughness={1}
-            envMapIntensity={0.9}
+            normalScale={photos ? [0.7, 0.7] : [0.22, 0.22]}
+            roughness={0.52}
+            envMapIntensity={0.7}
           />
         ) : (
           // Velour: a soft sheen at grazing angles, like a real cinema seat.
           <meshPhysicalMaterial
+            color={[gain, gain, gain]}
+            vertexColors
             map={surface.map}
             normalMap={surface.normalMap}
-            normalScale={[0.3, 0.3]}
+            normalScale={photos ? [0.9, 0.9] : [0.3, 0.3]}
             roughness={0.92}
-            sheen={0.45}
-            sheenRoughness={0.5}
-            sheenColor="#6f6274"
-            envMapIntensity={0.5}
+            sheen={0.5}
+            sheenRoughness={0.45}
+            sheenColor="#7d5a5c"
+            envMapIntensity={0.3}
           />
         )}
       </instancedMesh>
       <instancedMesh ref={trimRef} args={[model.trim, undefined, seats.length]}>
-        <meshStandardMaterial color="#4a4652" roughness={0.35} metalness={0.8} />
+        <meshStandardMaterial color="#6d6762" vertexColors roughness={0.35} metalness={0.85} />
       </instancedMesh>
       {shadowPlane && (
         // Soft contact shadow under each seat. Not clickable: the floor around a seat is not the seat.
