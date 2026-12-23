@@ -45,6 +45,7 @@ export function Footer({ full = false }: { full?: boolean }) {
         ['Overview', paths.home()],
         ['Try your hall', paths.import()],
         ['Open a sample drawing', paths.importSample()],
+        ['For cinemas', paths.cinema()],
       ],
     },
     {

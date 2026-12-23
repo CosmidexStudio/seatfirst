@@ -30,10 +30,13 @@ export function SiteHeader({ className = '' }: { className?: string }) {
           Product
         </NavLink>
         <NavLink href={paths.demo()} active={/^\/(demo|movies|checkout|tickets)/}>
-          Demo cinema
+          Demo<span className="max-sm:sr-only"> cinema</span>
         </NavLink>
         <NavLink href={paths.import()} active={/^\/(import|halls)/}>
           Your hall
+        </NavLink>
+        <NavLink href={paths.cinema()} active={/^\/cinema/}>
+          For cinemas
         </NavLink>
       </nav>
       <div className="flex items-center justify-end gap-2 sm:flex-1">
@@ -67,7 +70,7 @@ function NavLink({ href, active, children }: { href: string; active: RegExp; chi
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
-      className={`pointer-events-auto rounded-full px-3.5 py-1.5 text-sm font-medium sm:px-4 whitespace-nowrap transition-colors ${current ? 'bg-white/[0.1] text-screen shadow-[inset_0_1px_0_rgb(255_255_255/0.1)]' : 'text-usher hover:text-screen'}`}
+      className={`pointer-events-auto rounded-full px-3.5 py-1.5 max-[380px]:px-2.5 text-sm font-medium sm:px-4 whitespace-nowrap transition-colors ${current ? 'bg-white/[0.1] text-screen shadow-[inset_0_1px_0_rgb(255_255_255/0.1)]' : 'text-usher hover:text-screen'}`}
     >
       {children}
     </Link>

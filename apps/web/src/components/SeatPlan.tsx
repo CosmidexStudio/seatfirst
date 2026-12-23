@@ -27,12 +27,16 @@ function screenLine(hall: Hall): string {
 
 /**
  * A hall from above, the screen at the top: free seats red, taken ones dark and
- * `yours` lit. Without `screen` only the seats are drawn. Decorative: whatever it shows is also in words beside it.
+ * `yours` lit. With `sales`, the other way round, for the cinema: sold seats are lit. Without `screen` only the
+ * seats are drawn. Decorative: whatever it shows is also in words beside it.
  */
-export function SeatPlan({ hall, yours = [], screen = true, className = '' }: { hall: Hall; yours?: readonly string[]; screen?: boolean; className?: string }) {
+export function SeatPlan({ hall, yours = [], sales = false, screen = true, className = '' }: { hall: Hall; yours?: readonly string[]; sales?: boolean; screen?: boolean; className?: string }) {
   const mine = new Set(yours);
   const lit = hall.seats.filter((s) => mine.has(s.id));
   const rest = hall.seats.filter((s) => !mine.has(s.id));
+  const [taken, free] = sales ? ['fill-projector stroke-projector', 'fill-[#4b3d38] stroke-[#4b3d38]'] : ['fill-[#2c2523] stroke-[#2c2523]', lit.length ? 'fill-[#6d1424] stroke-[#6d1424]' : 'fill-[#cf2340] stroke-[#cf2340]'];
+  // To the cinema, only a sold seat counts as taken.
+  const isTaken = (s: Seat) => (sales ? s.status === 'booked' : s.status !== 'available');
   const xs = hall.seats.map((s) => Math.abs(s.position[0]));
   const zs = hall.seats.map((s) => s.position[2]);
   const half = Math.max(screen ? hall.screen.width / 2 : 0, ...xs) + 0.9;
@@ -45,8 +49,8 @@ export function SeatPlan({ hall, yours = [], screen = true, className = '' }: { 
     <svg viewBox={`${n(-half)} ${n(top)} ${n(half * 2)} ${n(bottom - top)}`} className={className} aria-hidden="true">
       {screen && <path d={screenLine(hall)} fill="none" stroke="var(--color-screen)" strokeWidth="0.22" strokeLinecap="round" />}
       <g transform={`translate(0 ${n(-skip)})`} strokeWidth="0.12" strokeLinejoin="round">
-        <path d={outline(rest.filter((s) => s.status !== 'available'))} className="fill-[#2c2523] stroke-[#2c2523]" />
-        <path d={outline(rest.filter((s) => s.status === 'available'))} className={lit.length ? 'fill-[#6d1424] stroke-[#6d1424]' : 'fill-[#cf2340] stroke-[#cf2340]'} />
+        <path d={outline(rest.filter(isTaken))} className={taken} />
+        <path d={outline(rest.filter((s) => !isTaken(s)))} className={free} />
         {lit.length > 0 && (
           <>
             <path d={outline(lit, 0.35)} className="fill-gold opacity-45 blur-[0.35px]" />
