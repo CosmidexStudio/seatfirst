@@ -164,6 +164,15 @@ html:has([data-waiting='true']) {
   }
 }
 
+/* The thing to press next in the practice run (import/PracticeCard.tsx). */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes guide-pulse {
+    50% {
+      outline-color: rgb(246 196 83 / 0.15);
+    }
+  }
+}
+
 /* The arrow that says a page moves. */
 @keyframes move-on {
   0%,

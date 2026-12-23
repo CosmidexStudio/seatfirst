@@ -8,6 +8,7 @@ describe('paths', () => {
     expect(paths.seats('x-1')).toBe('/seats/x-1');
     expect(paths.seats('x-1', 'K6')).toBe('/seats/x-1?seat=K6');
     expect(paths.ticket('SF-ABC123')).toBe('/tickets/SF-ABC123');
+    expect(paths.importPractice()).toBe('/import?practice=1');
     expect(paths.importHall('h-1')).toBe('/import?hall=h-1');
     expect(paths.hall('h-1')).toBe('/halls/h-1');
   });

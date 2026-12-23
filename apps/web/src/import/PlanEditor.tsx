@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type
 import { SEAT_DIMENSIONS, draftRows, fitRowCurve, type HallDraft } from '@seatfirst/seat-picker/core';
 import { SEAT_TYPES, TYPE_COLORS } from './seatTypes';
 
-export type PlanTool = 'select' | 'seat' | 'pillar';
+export type PlanTool = 'select' | 'seat' | 'pillar' | 'look';
 
 interface PlanEditorProps {
   draft: HallDraft;
@@ -14,7 +14,7 @@ interface PlanEditorProps {
   onSelectRow: (index: number) => void;
   /** Commit a drag: move the selection by dx, dz meters. */
   onMove: (dx: number, dz: number) => void;
-  /** What a click on the plan does: select, add a seat, or add (or, on one, remove) a pillar. */
+  /** What a click on the plan does: select, add a seat, or add (or, on one, remove) a pillar. With `look`, dragging moves the plan. */
   tool: PlanTool;
   onPlace: (x: number, z: number) => void;
   onRemovePillar: (index: number) => void;
@@ -75,7 +75,7 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
   const onPointerDown = (e: ReactPointerEvent<SVGSVGElement>) => {
     svg.current?.setPointerCapture(e.pointerId);
     if (!zoom) setZoom(view);
-    if (e.button === 1 || e.altKey) {
+    if (tool === 'look' || e.button === 1 || e.altKey) {
       setDrag({ kind: 'pan', client: [e.clientX, e.clientY], view });
       return;
     }
@@ -154,14 +154,14 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
         aria-label={`Floor plan with ${draft.seats.length} seats in ${rows.length} rows. ${selected.size} selected.`}
         viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
         preserveAspectRatio="xMidYMid meet"
-        className={`h-full w-full touch-none select-none ${drag?.kind === 'pan' ? 'cursor-grabbing' : tool === 'select' ? 'cursor-default' : 'cursor-copy'}`}
+        className={`h-full w-full touch-none select-none ${drag?.kind === 'pan' ? 'cursor-grabbing' : tool === 'look' ? 'cursor-grab' : tool === 'select' ? 'cursor-default' : 'cursor-copy'}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={() => setDrag(null)}
         onDoubleClick={(e) => {
           const hit = (e.target as Element).closest<SVGGElement>('[data-seat]');
-          if (hit) onSelectRow(Number(hit.dataset.seat));
+          if (hit && tool === 'select') onSelectRow(Number(hit.dataset.seat));
         }}
         onWheel={onWheel}
       >
@@ -293,7 +293,7 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
         </g>
       </svg>
 
-      <PlanKey types={new Set(draft.seats.map((s) => s.type))} />
+      <PlanKey types={new Set(draft.seats.map((s) => s.type))} statuses={new Set(draft.seats.map((s) => s.status))} />
       <div className="absolute right-3 bottom-3 flex gap-1">
         {[
           { label: 'Zoom in', text: '+', k: 0.75 },
@@ -303,7 +303,7 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
             key={b.label}
             type="button"
             aria-label={b.label}
-            className="grid size-8 place-items-center rounded-md border border-seam bg-upholstery text-lg text-screen hover:border-usher"
+            className="grid size-8 place-items-center rounded-md border pointer-coarse:size-11 border-seam bg-upholstery text-lg text-screen hover:border-usher"
             onClick={() => {
               const w = Math.min(fit.w * 2, Math.max(2, view.w * b.k));
               const s = w / view.w;
@@ -315,7 +315,7 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
         ))}
         <button
           type="button"
-          className="h-8 rounded-md border border-seam bg-upholstery px-2.5 text-sm text-screen hover:border-usher"
+          className="h-8 rounded-md border pointer-coarse:h-11 border-seam bg-upholstery px-2.5 text-sm text-screen hover:border-usher"
           onClick={() => setZoom(null)}
         >
           Fit
@@ -325,8 +325,8 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
   );
 }
 
-/** What the colors and outlines mean, for the seat types on the plan. */
-function PlanKey({ types }: { types: Set<string> }) {
+/** What the colors and outlines mean, for what is on the plan. */
+function PlanKey({ types, statuses }: { types: Set<string>; statuses: Set<string> }) {
   const swatch = (fill: number, dashed = false) => (
     <svg viewBox="0 0 14 12" className="h-3 w-3.5" aria-hidden="true">
       <rect x="1" y="1" width="12" height="10" rx="2" fill="#a9dcff" fillOpacity={fill} stroke="#a9dcff" strokeDasharray={dashed ? '2 2' : undefined} />
@@ -340,9 +340,8 @@ function PlanKey({ types }: { types: Set<string> }) {
           {t.label}
         </li>
       ))}
-      <li className="flex items-center gap-1.5">{swatch(0.16)}Free</li>
-      <li className="flex items-center gap-1.5">{swatch(0.7)}Booked</li>
-      <li className="flex items-center gap-1.5">{swatch(0, true)}Not for sale</li>
+      {(statuses.has('booked') || statuses.has('held')) && <li className="flex items-center gap-1.5">{swatch(0.7)}Booked</li>}
+      {statuses.has('blocked') && <li className="flex items-center gap-1.5">{swatch(0, true)}Not for sale</li>}
     </ul>
   );
 }

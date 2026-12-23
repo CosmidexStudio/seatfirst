@@ -9,6 +9,8 @@ export const paths = {
   ticket: (reference: string) => `/tickets/${encodeURIComponent(reference)}`,
   import: () => '/import',
   importSample: () => '/import?sample=dxf',
+  /** A made-up hall, with every step pointed out. */
+  importPractice: () => '/import?practice=1',
   importHall: (hallId: string) => `/import?hall=${encodeURIComponent(hallId)}`,
   /** The staff's day; with a hall, ready to put a film in it. */
   cinema: (addTo?: string) => `/cinema${addTo ? `?add=${encodeURIComponent(addTo)}` : ''}`,
