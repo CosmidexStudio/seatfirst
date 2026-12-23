@@ -177,6 +177,18 @@ exit. The panel tucks away into a small pill with its ▾ button or **H**, and s
 move between seats. Where the picker is small (up to 900 px wide or 480 px tall) it starts as one slim bar with
 the seat, its price and the button to select it, and the show's controls move to the top corner. While seated the picker root carries `data-pov="true"`, so a host page can tidy its own overlays.
 
+## Phones, slow devices and no 3D
+
+- **Speed.** The hall starts at the detail the device looks able to draw (`scene/quality.ts`) and steps
+  down when frames come too slowly (`scene/Pace.tsx`). After 5 seconds with nothing happening it stops
+  redrawing until it is touched (`state/useRest.ts`).
+- **Touch.** A first tap on seats too small to hit moves in; the next one picks (`scene/taps.ts`). One
+  finger turns the whole hall, or slides along the rows when close in.
+- **No 3D.** Without WebGL 2, or when the 3D view keeps failing, the picker carries on with the seat
+  map, says why and keeps the seats already picked.
+- **Keyboard.** Arrow keys move between seats, Enter picks, V sits down, Escape stands up. Each seat is
+  announced with its type, state, price and what it is like.
+
 ## Trailer show
 
 Before the show the screen shows `screenTitle` (the demo passes the film's title; without it, the hall's
@@ -316,3 +328,6 @@ keeping aisles, and moves rows back until each has legroom (more behind recliner
 cover the riser height, flat front rows, room size, the screen (width, distance, curve, format),
 sound, prices and simulated bookings. Everything has undo. Halls are saved in localStorage, open in
 the seat picker at `/halls/<id>`, and download as Hall JSON for the `hall` prop.
+
+Once a film is put in a hall, its seat numbers are fixed (`fixNumbers`): removing a seat leaves a gap,
+and a new one gets the next number its row has never used, so nobody's ticket points at another seat.
