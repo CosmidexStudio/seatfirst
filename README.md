@@ -96,7 +96,8 @@ npm test           # Vitest unit tests, both packages
   - `home/` — most of the home page is one tour of a real hall: `HallStage.tsx` runs it, with its stops and words in
     `tour.ts` and a small seat plan to sit anywhere (`SeatPlan.tsx`). A stop is a seat, a free view (`view`), or the hall
     lying flat as its own floor plan (`drawing`, drawn by the picker's `tour/drawing.ts`). Below it, `TwoSeats.tsx`
-    compares a film from two seats and `FilmWall.tsx` lists the films. `apps/web/public/media/home/` holds the still
+    compares a film from two seats, `WayThere.tsx` draws the way to any seat you pick and walks it in 3D when
+    asked, and `FilmWall.tsx` lists the films. `apps/web/public/media/home/` holds the still
     pictures shown until the hall is ready, where 3D can't run, and with data saving on (`hall-*`; retake them if the
     first stop changes), and the two views (`seat-*`, with a frame of the trailer).
   - `components/CinemaScreen.tsx` — a film on the stadium hall's screen, behind the top of the demo page; without 3D
@@ -286,7 +287,7 @@ are drawn when asked for, so hosting needs a Node server or a host that runs Nex
 
 | Route | Page |
 | --- | --- |
-| `/` | The product page: an interactive view from a seat, how it works, the live picker, the importer and how to embed it |
+| `/` | The product page: a tour of a real hall from seat to seat, two views compared, the way to a seat to try, and how to embed it |
 | `/demo` | Lumen Picture House, the demo cinema: put a film on the hall's screen, today's times, and the three halls |
 | `/movies/<id>` | The film, and its showings by day across the halls, each with a plan of its free seats |
 | `/seats/<showtime id>` | The seat picker for that showing (`?seat=` opens a seat view); once the film has started, to look around only |
