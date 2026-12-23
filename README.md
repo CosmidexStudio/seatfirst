@@ -71,9 +71,17 @@ npm test           # Vitest unit tests, both packages
     Big Shoulders, film-poster lettering, for anything said large, and Instrument Sans for the rest.
     `styles/index.css` has the `.title`, `.heading`, `.btn` and `.frame` styles. `brand.ts` holds the gold for the picker's `accentColor`.
   - `data/halls.ts` — the three sample halls.
-  - `data/movies.ts`, `data/showtimes.ts` — the invented films, and showtimes for the next three days
-    in every hall (each showing gets its own seeded bookings).
-  - `state/booking.ts` — the selection, its 10-minute hold and mock bookings, in sessionStorage.
+  - `data/movies.ts`, `data/showtimes.ts` — the invented films, and the program: each hall plays one film after
+    another all day, with time between them to clean.
+  - `data/sales.ts` — the made-up bookings, with names, that fill every showing (always the same for a showing), and
+    how often each seat sold over the last 14 days. `data/showing.ts` — one showing as it stands: those bookings,
+    tickets bought in this browser, and what the cinema has changed. Every page asks it, on both sides.
+  - `state/booking.ts` — the selection and its 10-minute hold, in sessionStorage, and tickets, in localStorage for a month.
+  - `state/cinema.ts` — what the cinema's staff have set (prices, seats off sale, moved and refunded bookings), in
+    localStorage. Changes and tickets show in other open windows at once.
+  - `cinema/` — the cinema's side: the day's program (`ProgramPage.tsx`), one showing and its bookings
+    (`ShowingPage.tsx`), and a hall's prices and what sells (`HallsPage.tsx`, `HallSetupPage.tsx`). `StaffPlan.tsx` is
+    their seat plan (click, drag a box, or keyboard), and `attention.ts` decides what is worth a look.
   - `home/` — most of the home page is one tour of a real hall: `HallStage.tsx` runs it, with its stops and words in
     `tour.ts` and a small seat plan to sit anywhere (`SeatPlan.tsx`). A stop is a seat, a free view (`view`), or the hall
     lying flat as its own floor plan (`drawing`, drawn by the picker's `tour/drawing.ts`). Below it, `TwoSeats.tsx`
@@ -261,12 +269,15 @@ are drawn when asked for, so hosting needs a Node server or a host that runs Nex
 | `/seats/<showtime id>` | The seat picker for that showing (`?seat=` opens a seat view) |
 | `/checkout` | Your seats lit on the hall's plan, prices, the hold countdown and a mock **Pay** button |
 | `/tickets/<reference>` | The ticket: your seats on the plan, a code placeholder and **Share your seat view** |
+| `/cinema` | For cinemas: every hall's day with its seats filling up, what needs the staff, finding a booking, and how a cinema gets started |
+| `/cinema/showings/<showtime>` | Who sits where: move or refund a booking, keep seats back (`?booking=` opens one) |
+| `/cinema/halls`, `/cinema/halls/<hall>` | Prices, seats off sale, and which rows sell (`?view=sales`) |
 | `/import` | Import a hall from a CAD floor plan or a seat plan, and edit it (`?hall=` opens a saved one) |
 | `/halls/<id>` | A hall imported and saved in this browser, in the seat picker |
 
 Picking seats starts a 10-minute hold, shown in the header on other pages. **Change seats** at
 checkout reopens the hall with the same seats and hold (the picker's `defaultSelected` and
-`holdExpiresAt` props). Paying takes no card details; it books the seats in this browser tab,
+`holdExpiresAt` props). Paying takes no card details; it books the seats in this browser,
 so they show as taken there afterwards. All films, pictures, halls and bookings are invented.
 
 ## Importing a hall
