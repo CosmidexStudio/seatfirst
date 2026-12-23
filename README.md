@@ -288,7 +288,7 @@ are drawn when asked for, so hosting needs a Node server or a host that runs Nex
 | `/cinema` | For cinemas: every hall's day with its seats filling up, what needs the staff, adding a showing (`?add=<hall>`), finding a booking, and how a cinema gets started |
 | `/cinema/showings/<showtime>` | Who sits where: move or refund a booking, keep seats back, change the start or cancel (`?booking=` opens one) |
 | `/cinema/halls`, `/cinema/halls/<hall>` | Prices, seats off sale, and which rows sell (`?view=sales`), for the sample halls and imported ones |
-| `/import` | Import a hall from a CAD floor plan or a seat plan, and edit it (`?hall=` opens a saved one) |
+| `/import` | Import a hall from a CAD floor plan or a seat plan, and take it through the steps to a hall on sale (`?hall=` opens a saved one, `?practice=1` the practice run) |
 | `/halls/<id>` | A hall imported and saved in this browser, in the seat picker |
 
 Picking seats starts a 10-minute hold, shown in the header on other pages. **Change seats** at
@@ -320,14 +320,28 @@ again.
   ticketing system (row, seat, and optionally column, type, status, price; common column names and
   words for types and statuses are understood). A Seatfirst hall JSON opens as is.
 
-The editor shows the plan as a to-scale blueprint next to the live 3D hall. Select seats (click,
-box, double-click for a row), then change their type or status, move them (drag, arrow keys),
-move them to another row, duplicate or delete them; add seats and pillars; toggle walkways;
-re-letter rows and renumber seats. **Make room** (`spaceDraft`) spreads seats that overlap,
-keeping aisles, and moves rows back until each has legroom (more behind recliners). Settings
-cover the riser height, flat front rows, room size, the screen (width, distance, curve, format),
-sound, prices and simulated bookings. Everything has undo. Halls are saved in localStorage, open in
-the seat picker at `/halls/<id>`, and download as Hall JSON for the `hall` prop.
+The editor (`apps/web/src/import/Editor.tsx`) goes through four steps, named in `stepList.ts`. Each shows
+only its own tools and says what to do; any step can be opened at any time, and one with a problem is
+marked.
+
+1. **Bring in your plan**: what was read, and what to change if it was read wrong (which blocks are
+   seats, the screen's side, the units, or the typed rows). Changing it reads the plan again.
+2. **Check the seats**: on the plan as a to-scale blueprint, next to the live 3D hall. Select seats
+   (click, box, double-click for a row), then change their type, keep them off sale, move them (drag,
+   arrow keys), move them to another row, duplicate or delete them; add seats and pillars; toggle
+   walkways; re-letter rows and renumber seats. **Make room** (`spaceDraft`) spreads seats that overlap,
+   keeping aisles, and moves rows back until each has legroom (more behind recliners).
+3. **Set up the room**: step height, flat front rows, room size, the screen (width, distance, curve)
+   and sound, seen in 3D.
+4. **Put it on sale**: name and prices, then save, put a film in it, price single seats, or see it as
+   a customer. Pretend bookings and downloading a copy are here too.
+
+**Show me how** opens a made-up hall and goes through the steps with the real tools, one small task at a
+time (`practice.ts`). The thing to press is lit, found by its `data-guide`, and a task is over when the
+hall shows it was done. It opens in its own tab when a hall is being worked on.
+
+Changes to the plan have undo. Halls are saved in localStorage, open in the seat picker at
+`/halls/<id>`, and download as Hall JSON for the `hall` prop.
 
 Once a film is put in a hall, its seat numbers are fixed (`fixNumbers`): removing a seat leaves a gap,
 and a new one gets the next number its row has never used, so nobody's ticket points at another seat.
