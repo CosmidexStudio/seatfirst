@@ -13,8 +13,10 @@ import { CodeSample } from '../home/CodeSample';
 import { useMinuteOfDay, useToday } from '../hooks';
 import { paths } from '../paths';
 import { cinemaStore, useCinema, useHallKeys, useProgram, useShowings } from '../state/cinema';
+import { setStartClosed, useStarted } from '../state/started';
 import { AddShowing } from './AddShowing';
 import { noticesFor } from './attention';
+import { GettingStarted } from './GettingStarted';
 import { CinemaShell, DoneLine, type Done } from './parts';
 import { dayInText } from './start';
 
@@ -24,7 +26,7 @@ export function ProgramPage({ addTo }: { addTo?: HallKey }) {
   return (
     <CinemaShell>
       {today ? <Program today={today} addTo={addTo} /> : <div className="min-h-[70rem]" aria-busy="true" />}
-      <GettingGoing />
+      <OnYourSite />
     </CinemaShell>
   );
 }
@@ -108,9 +110,12 @@ function Program({ today, addTo }: { today: string; addTo?: HallKey }) {
           onClose={closeForm}
         />
       ) : (
-        <div className={done ? 'mt-8' : ''}>
-          <DoneLine done={done} onUndone={() => setDone(null)} />
-        </div>
+        <>
+          <div className={done ? 'mt-8' : 'flow-root'}>
+            <DoneLine done={done} onUndone={() => setDone(null)} />
+          </div>
+          <GettingStarted hallKeys={keys} shows={shows} today={today} minute={minute} onAdd={(hallKey) => setAdding({ hallKey })} />
+        </>
       )}
 
       <Board key={date} keys={keys} day={day} minute={date === today ? minute : null} onAdd={(hallKey) => setAdding({ hallKey })} />
@@ -166,6 +171,7 @@ function Board({ keys, day, minute, onAdd }: { keys: readonly HallKey[]; day: Da
 
   return (
     <section aria-label="Showings by hall" className="mt-10">
+      <p className="mb-6 text-usher">Lit seats are sold. Open a showing to see who sits where, or to move, refund or cancel.</p>
       {/* Wide screens: the timetable. It scrolls sideways where it doesn't fit. */}
       <div ref={scroller} className="hidden overflow-x-auto pb-2 [scrollbar-width:thin] md:block">
         <div className="min-w-[70rem]">
@@ -234,6 +240,19 @@ function Board({ keys, day, minute, onAdd }: { keys: readonly HallKey[]; day: Da
                 </span>
                 <Sold showing={showing} />
               </Link>
+            </li>
+          ))}
+        {keys
+          .filter((key) => !day.some((d) => d.show.hallKey === key))
+          .map((key) => (
+            <li key={key} className="border-t border-white/10 py-3.5">
+              <span className="block font-semibold break-words text-screen">{hallLabel(key)}</span>
+              <span className="text-sm text-usher">
+                Nothing on.{' '}
+                <button type="button" onClick={() => onAdd(key)} className="rounded py-1.5 font-medium text-gold hover:text-gold-light">
+                  Add a showing<span className="sr-only"> in {hallTitle(key)}</span>
+                </button>
+              </span>
             </li>
           ))}
       </ul>
@@ -349,40 +368,32 @@ function FindBooking({ shows, showings }: { shows: readonly Showtime[]; showings
   );
 }
 
-const STEPS = [
-  { title: 'Bring in your hall', text: 'Start from the architect’s floor plan or your ticketing system’s seat list, and fix anything on the plan.', href: paths.import(), action: 'Import a hall' },
-  { title: 'Set your prices', text: 'Choose seats or whole rows to price them, and take broken ones off sale.', href: paths.cinemaHalls(), action: 'Price a hall' },
-  { title: 'Put films in it', text: 'Add a showing and it’s on sale at once. You’re told if two films would overlap, or leave no time to clean.' },
-  { title: 'Put it on your website', text: 'One component goes on the seat page you already have.' },
-  { title: 'Run the day', text: 'Watch the halls fill from this page. Move someone, refund them, change a start or keep seats back in a few clicks.' },
-];
-
-/** From nothing to selling, in the order a cinema would do it. */
-function GettingGoing() {
+/** The last thing a cinema does: its own website, with our seat picker on it. */
+function OnYourSite() {
+  const closed = useStarted((s) => s.closed);
   return (
-    <section aria-labelledby="start-title" className="mt-28 border-t border-white/10 pt-16 md:mt-36 md:pt-20">
-      <h2 id="start-title" className="font-display text-5xl leading-[0.9] font-extrabold text-screen sm:text-6xl">
-        How a cinema gets started
-      </h2>
-      <div className="mt-10 grid gap-x-20 gap-y-12 lg:grid-cols-[1fr_1.05fr] lg:items-center">
-        <ol className="space-y-7">
-          {STEPS.map((step, i) => (
-            <li key={step.title} className="grid grid-cols-[2.25rem_1fr]">
-              <span className="font-display text-3xl leading-none font-extrabold text-gold" aria-hidden="true">
-                {i + 1}
-              </span>
-              <div>
-                <h3 className="text-lg leading-tight font-semibold text-screen">{step.title}</h3>
-                <p className="mt-1.5 max-w-[52ch] leading-relaxed text-usher">{step.text}</p>
-                {step.href && (
-                  <Link href={step.href} className="mt-1.5 inline-block rounded font-medium text-gold hover:text-gold-light">
-                    {step.action}
-                  </Link>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
+    <section aria-labelledby="site-title" className="mt-28 border-t border-white/10 pt-16 md:mt-36 md:pt-20">
+      <div className="grid gap-x-20 gap-y-10 lg:grid-cols-[1fr_1.05fr] lg:items-center">
+        <div>
+          <h2 id="site-title" className="font-display text-5xl leading-[0.9] font-extrabold text-screen sm:text-6xl">
+            Put it on your website
+          </h2>
+          <p className="mt-5 max-w-[48ch] text-lg leading-relaxed text-usher">
+            One component goes on the seat page you already have. It shows your hall, and hands the seats people choose to your own checkout.
+          </p>
+          {closed && (
+            <button
+              type="button"
+              onClick={() => {
+                setStartClosed(false);
+                window.scrollTo({ top: 0 });
+              }}
+              className="mt-6 rounded font-medium text-gold hover:text-gold-light"
+            >
+              Show the steps to get a hall on sale
+            </button>
+          )}
+        </div>
         <CodeSample />
       </div>
     </section>

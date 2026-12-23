@@ -8,7 +8,7 @@ import { SAMPLE_KEYS, findHall, hallTitle, type HallKey } from '../data/cinemaHa
 import { formatMoney } from '../format';
 import { useHydrated, useToday } from '../hooks';
 import { paths } from '../paths';
-import { useCinema } from '../state/cinema';
+import { useCinema, useOnSale } from '../state/cinema';
 import { useSavedHalls } from '../state/savedHalls';
 import { CinemaShell } from './parts';
 import { seatCount } from './plan';
@@ -40,9 +40,16 @@ export function HallsPage() {
               Bring one in from a floor plan or a seat list. Then price it, put films in it and sell its seats like the three above.
             </p>
           </div>
-          <Link href={paths.import()} className="btn btn-primary">
-            Import a hall
-          </Link>
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <Link href={paths.import()} className="btn btn-primary">
+              Import a hall
+            </Link>
+            {saved.length === 0 && (
+              <Link href={paths.importPractice()} className="rounded font-medium text-gold hover:text-gold-light">
+                Show me how
+              </Link>
+            )}
+          </div>
         </div>
         {saved.length > 0 && (
           <ul className="mt-10 grid gap-x-6 gap-y-12 md:grid-cols-3">
@@ -62,6 +69,7 @@ function HallLink({ hallKey }: { hallKey: HallKey }) {
   const setup = useCinema((s) => s.halls[hallKey]);
   const today = useToday();
   const hydrated = useHydrated();
+  const onSale = useOnSale();
   const hall = hallAsSet(hallKey, setup);
   const prices = priceBands(hall).map((b) => b.price);
   const off = hall.seats.filter((s) => s.status === 'blocked').length;
@@ -78,7 +86,7 @@ function HallLink({ hallKey }: { hallKey: HallKey }) {
         {hydrated && off > 0 && `, ${off} off sale`}
       </span>
       <span className="block text-usher">{prices.length > 1 ? `${formatMoney(prices.at(-1)!)} to ${formatMoney(prices[0]!)}` : prices.length ? formatMoney(prices[0]!) : 'Nothing on sale'}</span>
-      <span className="block text-usher">{usual !== null ? `Usually ${usual}% sold` : history ? 'New, nothing sold yet' : '\u00a0'}</span>
+      <span className="block text-usher">{usual !== null ? `Usually ${usual}% sold` : history && onSale ? (onSale.some((s) => s.hallKey === hallKey) ? 'New on sale' : 'No films coming up') : '\u00a0'}</span>
     </Link>
   );
 }

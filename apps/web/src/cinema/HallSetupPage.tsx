@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useId, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useId, useMemo, useState, type FormEvent } from 'react';
 import type { Hall, Seat } from '@seatfirst/seat-picker/core';
 import { emptyHall, findHall, hallTitle, isSample, type HallKey } from '../data/cinemaHalls';
 import { HISTORY_DAYS, salesHistory } from '../data/sales';
@@ -15,6 +15,7 @@ import { paths } from '../paths';
 import { NotFoundPage } from '../screens/NotFoundPage';
 import { cinemaStore, useCinema, useHallKeys, useOnSale, useProgram } from '../state/cinema';
 import { useBooking } from '../state/booking';
+import { markChecked } from '../state/started';
 import { rowNames } from './attention';
 import { BackLink, CinemaShell, DoneLine, Swatch, type Done } from './parts';
 import { DOCKED, PLAN, between, seatCount } from './plan';
@@ -40,9 +41,14 @@ function Setup({ hallKey, today, first }: { hallKey: HallKey; today: string; fir
   // An imported hall can be edited in another window: `base` is then a new one.
   const base = findHall(hallKey);
   const hall = useMemo(() => base && hallAsSet(hallKey, setup), [hallKey, setup, base])!;
-  const next = useOnSale()?.find((s) => s.hallKey === hallKey);
+  const onSale = useOnSale();
+  const next = onSale?.find((s) => s.hallKey === hallKey);
   const own = !isSample(hallKey);
+  const empty = !!onSale && !next;
   usePageTitle(`Prices, ${hallTitle(hallKey)}`);
+  useEffect(() => {
+    if (own) markChecked(hallKey);
+  }, [own, hallKey]);
   const history = useMemo(() => salesHistory(hallKey, today), [hallKey, today]);
   const [view, setView] = useState<View>(first);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
@@ -136,13 +142,26 @@ function Setup({ hallKey, today, first }: { hallKey: HallKey; today: string; fir
             <Sales hall={hall} history={history} range={range} onPick={(ids) => setSelected(new Set(ids))} />
           )}
           <ToMove hallKey={hallKey} today={today} act={act} />
+          {empty && (
+            <section aria-labelledby="empty-title" className="mt-8 border-t border-white/10 pt-6">
+              <h2 id="empty-title" className="text-xl font-semibold text-screen">
+                No films coming up in this hall
+              </h2>
+              <p className="mt-2 leading-relaxed text-usher">Nobody can book its seats until there’s a showing.</p>
+              <Link href={paths.cinema(hallKey)} className="btn btn-primary btn-sm mt-4">
+                Add a showing
+              </Link>
+            </section>
+          )}
           <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5 font-medium">
             <Link href={next ? paths.seats(next.id) : own ? paths.hall(hallKey) : paths.demo()} className="rounded text-gold hover:text-gold-light">
               See it as a moviegoer does
             </Link>
-            <Link href={paths.cinema(hallKey)} className="rounded text-gold hover:text-gold-light">
-              Add a showing
-            </Link>
+            {!empty && (
+              <Link href={paths.cinema(hallKey)} className="rounded text-gold hover:text-gold-light">
+                Add a showing
+              </Link>
+            )}
             {own && (
               <Link href={paths.importHall(hallKey)} className="rounded text-gold hover:text-gold-light">
                 Edit the hall
@@ -174,6 +193,7 @@ function Prices({ hall, hallKey, bands, colorOf, onPick }: { hall: Hall; hallKey
       <h2 id="prices-title" className="text-xl font-semibold text-screen">
         Prices in every showing
       </h2>
+      <p className="mt-2 leading-relaxed text-usher">To change some, choose their price here, or choose seats on the plan.</p>
       <ul className="mt-3 border-y border-white/10">
         {bands.map((b) => (
           <li key={b.price} className="border-b border-white/[0.07] last:border-0">
@@ -210,7 +230,7 @@ function Sales({ hall, history, range, onPick }: { hall: Hall; history: Readonly
         <h2 id="sales-title" className="text-xl font-semibold text-screen">
           Nothing to show yet
         </h2>
-        <p className="mt-3 leading-relaxed text-usher">This hall is new. Once films have played here, the plan shows how often each seat sells.</p>
+        <p className="mt-3 leading-relaxed text-usher">This hall is new. Once films have played here, the plan shows how often each seat sells, so you can see which rows are worth more.</p>
       </section>
     );
   }
@@ -270,7 +290,7 @@ function Chosen({ seats, onPrice, onOff, onClear }: { seats: Seat[]; onPrice: (p
       <h2 id={`${id}-title`} className="text-2xl leading-tight font-semibold text-screen">
         {seatCount(seats.length)} selected
       </h2>
-      <p className="mt-2 max-h-32 overflow-y-auto [scrollbar-width:thin] text-usher">{describeSeats(seats)}</p>
+      <p className="mt-2 max-h-32 overflow-y-auto [scrollbar-width:thin] text-usher max-lg:max-h-12">{describeSeats(seats)}</p>
       <form onSubmit={submit} className="mt-6">
         <label htmlFor={id} className="text-usher">
           {prices.length === 1 ? 'Price' : `Price, now ${formatMoney(prices[0]!)} to ${formatMoney(prices.at(-1)!)}`}
@@ -299,6 +319,7 @@ function Chosen({ seats, onPrice, onOff, onClear }: { seats: Seat[]; onPrice: (p
         <button type="submit" disabled={!valid || same} className="btn btn-primary mt-3 w-full">
           Set price
         </button>
+        <p className="mt-2.5 text-sm text-usher">Tickets already sold keep their price.</p>
       </form>
       <div className="mt-5 flex flex-wrap gap-2">
         {onSale.length > 0 && (
@@ -315,6 +336,11 @@ function Chosen({ seats, onPrice, onOff, onClear }: { seats: Seat[]; onPrice: (p
           Clear
         </button>
       </div>
+      {onSale.length > 0 && (
+        <p className="mt-2.5 text-sm text-usher">
+          Off sale is for every showing.<span className="max-lg:hidden"> To keep seats back from just one, open that showing.</span>
+        </p>
+      )}
     </section>
   );
 }

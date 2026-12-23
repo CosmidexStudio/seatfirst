@@ -411,7 +411,7 @@ export function Editor({ initial, onClose, onPractice }: { initial: Workspace; o
                   <Section title="What next?">
                     <ul className="-my-1 divide-y divide-seam">
                       <NextStep href={paths.cinemaHall(settings.id)} title="Change single prices" text="Charge more for the best rows, or take seats off sale." />
-                      <NextStep href={paths.hall(settings.id)} title="See it as a customer" text="Walk in, choose a seat and sit down in it." />
+                      <NextStep href={paths.hall(settings.id)} title="See it as a moviegoer" text="Walk in, choose a seat and sit down in it." />
                     </ul>
                   </Section>
                 )}

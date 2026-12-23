@@ -67,7 +67,7 @@ const NUMBER = {
   wrong: 'bg-velvet text-white',
 };
 
-function StepNumber({ state, children }: { state: keyof typeof NUMBER; children: React.ReactNode }) {
+export function StepNumber({ state, children }: { state: keyof typeof NUMBER; children: React.ReactNode }) {
   return (
     <span className={`grid size-6 shrink-0 place-items-center rounded-full text-xs font-semibold tabular-nums ${NUMBER[state]}`} aria-hidden="true">
       {children}

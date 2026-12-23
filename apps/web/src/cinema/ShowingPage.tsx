@@ -343,7 +343,9 @@ function Bookings({ sales, named, trouble, onOpen }: { sales: Sale[]; named: (id
       <h2 id="bookings-title" className="text-xl font-semibold text-screen">
         {sales.length === 0 ? 'No bookings yet' : sales.length === 1 ? 'One booking' : `${sales.length} bookings`}
       </h2>
-      {sales.length === 0 && <p className="mt-3 leading-relaxed text-usher">It’s on sale. Bookings show up here as they’re made.</p>}
+      <p className="mt-2 leading-relaxed text-usher">
+        {sales.length === 0 ? 'Bookings show up here as they’re made.' : 'Open one to move or refund it.'} To keep free seats back, choose them on the plan.
+      </p>
       <ul hidden={sales.length === 0} className="mt-3 max-h-[28rem] overflow-y-auto [scrollbar-width:thin] border-y border-white/10 pr-1" tabIndex={0} aria-label="Bookings, front row first">
         {list.map((s) => (
           <li key={s.reference} className="border-b border-white/[0.07] last:border-0">
@@ -499,6 +501,7 @@ function FreeSeats({ seats, text, offHere, hallHref, onOff, onClear }: FreeSeats
           Clear
         </button>
       </div>
+      {onSale.length > 0 && <p className="mt-4 text-[0.9375rem] text-usher">Nobody can book seats you keep back, for guests or repairs. Other showings still sell them.</p>}
       {always > 0 && (
         <p className="mt-4 text-[0.9375rem] text-usher">
           {always === 1 ? 'One is' : `${always} are`} off sale in every showing.{' '}

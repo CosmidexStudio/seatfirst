@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from 'react';
 import type { Seat } from '@seatfirst/seat-picker/core';
 import { BackIcon } from '../components/icons';
 import { Footer } from '../components/Footer';
@@ -18,6 +18,7 @@ import { useHydrated, useToday } from '../hooks';
 import { absoluteUrl, paths } from '../paths';
 import { bookingStore } from '../state/booking';
 import { showingNow, useShowtime } from '../state/cinema';
+import { setStartClosed } from '../state/started';
 import { CancelledPage } from './CancelledPage';
 import { NotFoundPage } from './NotFoundPage';
 
@@ -49,6 +50,12 @@ export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
     const { hall } = showingNow(showtime);
     return { hall: started ? closed(hall) : hall, started };
   }, [showtime, cancelled, hydrated, holding]);
+
+  // The cinema has seen its own hall on sale: that was the last of its first steps.
+  const seen = !!hall && !!showtime && !isSample(showtime.hallKey);
+  useEffect(() => {
+    if (seen) setStartClosed(true);
+  }, [seen]);
 
   const topRef = useRef<HTMLDivElement>(null);
   const topHeight = useElementHeight(topRef);

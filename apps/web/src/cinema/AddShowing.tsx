@@ -75,7 +75,8 @@ export function AddShowing({ date, shows, hallKeys, hallKey: first, today, minut
         </div>
         <StartField time={time} check={check} onTime={setTyped} />
       </div>
-      <div className="mt-6 flex flex-wrap gap-2">
+      <p className="mt-5 text-[0.9375rem] text-usher">People can book it as soon as you add it, at the prices set for the hall.</p>
+      <div className="mt-5 flex flex-wrap gap-2">
         <button type="submit" disabled={!check.ok} className="btn btn-primary btn-sm">
           Add showing
         </button>

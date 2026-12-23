@@ -86,6 +86,8 @@ npm test           # Vitest unit tests, both packages
   - `cinema/` — the cinema's side: the day's program (`ProgramPage.tsx`, with `AddShowing.tsx`), one showing and its bookings
     (`ShowingPage.tsx`), and a hall's prices and what sells (`HallsPage.tsx`, `HallSetupPage.tsx`). `StaffPlan.tsx` is
     their seat plan (click, drag a box, or keyboard), and `attention.ts` decides what is worth a look.
+    `GettingStarted.tsx` leads to a first hall on sale. Its steps tick themselves off (`startList.ts`) from the halls and
+    showings there are; `state/started.ts` keeps the little they can't tell. Seeing the hall's own seat page ends it.
   - `home/` — most of the home page is one tour of a real hall: `HallStage.tsx` runs it, with its stops and words in
     `tour.ts` and a small seat plan to sit anywhere (`SeatPlan.tsx`). A stop is a seat, a free view (`view`), or the hall
     lying flat as its own floor plan (`drawing`, drawn by the picker's `tour/drawing.ts`). Below it, `TwoSeats.tsx`
@@ -285,7 +287,7 @@ are drawn when asked for, so hosting needs a Node server or a host that runs Nex
 | `/seats/<showtime id>` | The seat picker for that showing (`?seat=` opens a seat view); once the film has started, to look around only |
 | `/checkout` | Your seats lit on the hall's plan, prices, the hold countdown and a mock **Pay** button |
 | `/tickets/<reference>` | The ticket: your seats on the plan, a code placeholder and **Share your seat view** |
-| `/cinema` | For cinemas: every hall's day with its seats filling up, what needs the staff, adding a showing (`?add=<hall>`), finding a booking, and how a cinema gets started |
+| `/cinema` | For cinemas: every hall's day with its seats filling up, what needs the staff, adding a showing (`?add=<hall>`), finding a booking, and the steps to a first hall on sale |
 | `/cinema/showings/<showtime>` | Who sits where: move or refund a booking, keep seats back, change the start or cancel (`?booking=` opens one) |
 | `/cinema/halls`, `/cinema/halls/<hall>` | Prices, seats off sale, and which rows sell (`?view=sales`), for the sample halls and imported ones |
 | `/import` | Import a hall from a CAD floor plan or a seat plan, and take it through the steps to a hall on sale (`?hall=` opens a saved one, `?practice=1` the practice run) |
