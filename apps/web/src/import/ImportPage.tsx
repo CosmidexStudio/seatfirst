@@ -10,7 +10,9 @@ import { PageShell } from '../components/SiteHeader';
 import { Picker } from '../components/Picker';
 import { useHydrated, usePageTitle } from '../hooks';
 import { paths } from '../paths';
-import { hallId, savedHalls, useSavedHalls, type SavedHall } from '../state/savedHalls';
+import { hallId, savedHalls, type SavedHall } from '../data/savedHalls';
+import { useSavedHalls } from '../state/savedHalls';
+import { cinemaStore } from '../state/cinema';
 import * as edit from './editDraft';
 import { openFile, sourceDraft, TEXT_SAMPLE, type ImportSource } from './importSource';
 import { IssueList, Section, SelectionPanel, SettingsPanel, SourcePanel } from './panels';
@@ -222,9 +224,12 @@ function SavedList({ halls, onEdit }: { halls: SavedHall[]; onEdit: (h: SavedHal
                 {h.draft.seats.length} seats, saved {new Date(h.savedAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}
               </p>
             </div>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <Link href={paths.hall(h.id)} className="btn btn-primary btn-sm">
                 Pick seats
+              </Link>
+              <Link href={paths.cinemaHall(h.id)} className="btn btn-secondary btn-sm">
+                Prices and films
               </Link>
               <button type="button" className="btn btn-secondary btn-sm" onClick={() => onEdit(h)}>
                 Edit
@@ -233,7 +238,8 @@ function SavedList({ halls, onEdit }: { halls: SavedHall[]; onEdit: (h: SavedHal
                 type="button"
                 className="rounded-full px-3 py-1.5 text-sm text-usher hover:text-velvet"
                 onClick={() => {
-                  if (window.confirm(`Delete “${h.name}” from this device?`)) savedHalls.remove(h.id);
+                  const shows = cinemaStore.getState().schedule.added.some((s) => s.hallKey === h.id);
+                  if (window.confirm(`Delete “${h.name}” from this device?${shows ? ' Its showings will be cancelled too.' : ''}`)) savedHalls.remove(h.id);
                 }}
               >
                 Delete
@@ -593,7 +599,14 @@ function Editor({ initial, onClose }: { initial: Workspace; onClose: () => void 
         <aside aria-label="Hall settings" className="min-h-0 shrink-0 overflow-y-auto border-seam max-md:max-h-[45dvh] max-md:border-t md:w-80 md:border-r">
           {notice && (
             <div role="status" className="flex items-start justify-between gap-3 border-b border-seam bg-projector/10 px-4 py-3 text-sm text-screen">
-              <span>{notice}</span>
+              <span>
+                {notice}
+                {savedAt !== null && !dirty && (
+                  <Link href={paths.cinemaHall(settings.id)} className="mt-1 block rounded font-medium text-gold hover:text-gold-light">
+                    Set its prices and put films in it
+                  </Link>
+                )}
+              </span>
               <button type="button" className="text-usher hover:text-screen" aria-label="Dismiss" onClick={() => setNotice(null)}>
                 ✕
               </button>

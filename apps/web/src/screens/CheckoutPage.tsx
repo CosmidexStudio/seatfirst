@@ -7,11 +7,14 @@ import { seatTypeText } from '@seatfirst/seat-picker/core';
 import { ScreenMessage } from '../components/ScreenMessage';
 import { PageShell } from '../components/SiteHeader';
 import { YourSeats } from '../components/YourSeats';
-import { findShowtime, formatLongDay, formatTime, hallTitle } from '../data/showtimes';
+import { hallTitle } from '../data/cinemaHalls';
+import { formatLongDay, formatTime } from '../data/showtimes';
 import { describeSeats, formatCountdown, formatMoney } from '../format';
 import { useCountdown, useHydrated } from '../hooks';
 import { paths } from '../paths';
 import { bookingStore, totals, useBooking, type Selection } from '../state/booking';
+import { useShowtime } from '../state/cinema';
+import { CancelledPage } from './CancelledPage';
 
 export function CheckoutPage() {
   const hydrated = useHydrated();
@@ -33,11 +36,12 @@ export function CheckoutPage() {
 
 function OrderSummary({ selection, left, onPaid }: { selection: Selection; left: number; onPaid: () => void }) {
   const router = useRouter();
-  const showtime = findShowtime(selection.showtimeId);
+  const { showtime, cancelled } = useShowtime(selection.showtimeId);
   const [paying, setPaying] = useState(false);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   if (!showtime) return <NothingToPay />;
+  if (cancelled) return <CancelledPage showtime={showtime}>Nothing was charged.</CancelledPage>;
   const { fees, total } = totals(selection.seats);
   const urgent = left < 2 * 60_000;
 

@@ -3,10 +3,12 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { movies, type Movie } from '../data/movies';
-import { dateOf, formatTime, hallLabel, showtimesFor, upcomingDates } from '../data/showtimes';
+import { hallLabel } from '../data/cinemaHalls';
+import { formatDay, formatTime } from '../data/showtimes';
 import { formatRuntime } from '../format';
 import { useToday } from '../hooks';
 import { paths } from '../paths';
+import { useOnSale } from '../state/cinema';
 import { CinemaScreen } from './CinemaScreen';
 import { FilmStill } from './FilmStill';
 
@@ -66,13 +68,17 @@ export function NowShowing() {
 /** As many times as fit in one row beside the film's facts; the rest are on its page. */
 const MOST_TIMES = 6;
 
-/** The chosen film's showings today, each straight into its hall. What today is depends on where the visitor is. */
+/** The chosen film's next showings, today's or else the next day's that has any, each straight into its hall. */
 function TodaysTimes({ film }: { film: Movie }) {
   const today = useToday();
-  const shows = today ? showtimesFor(film.id, upcomingDates(dateOf(today), 1)[0]!).sort((a, b) => a.time.localeCompare(b.time)) : [];
+  const onSale = useOnSale()?.filter((s) => s.movieId === film.id);
+  const date = onSale?.[0]?.date;
+  const shows = onSale?.filter((s) => s.date === date) ?? [];
   return (
     <div className="lg:text-right">
-      <ul className="-mx-5 flex min-h-[3.25rem] gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 lg:justify-end" aria-label={`${film.title} today`}>
+      {date && date !== today && <p className="mb-2 text-[0.9375rem] text-usher">No more today. {formatDay(date)}:</p>}
+      {onSale?.length === 0 && <p className="mb-2 text-[0.9375rem] text-usher">No showings planned right now.</p>}
+      <ul className="-mx-5 flex min-h-[3.25rem] gap-2 overflow-x-auto px-5 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 lg:justify-end" aria-label={`Showings of ${film.title}`}>
         {shows.slice(0, MOST_TIMES).map((show) => (
           <li key={show.id} className="shrink-0">
             <Link

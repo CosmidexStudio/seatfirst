@@ -1,6 +1,7 @@
-import { areNeighbors, createRng, generateHall, hallRows, hashString, isAccessible, scoreHall, type Hall, type Seat } from '@seatfirst/seat-picker/core';
+import { areNeighbors, createRng, hallRows, hashString, isAccessible, scoreHall, type Seat } from '@seatfirst/seat-picker/core';
 import { bookingReference } from './reference';
-import { dateOf, hallsByKey, isoDate, program, type HallKey, type Showtime } from './showtimes';
+import { emptyHall, isSample, type HallKey } from './cinemaHalls';
+import { dateOf, isoDate, program, type Showtime } from './showtimes';
 
 /*
  * The demo cinema's sales, all invented. Every showing sells its seats to made-up parties, the
@@ -14,18 +15,6 @@ export interface Party {
   seats: string[];
   /** Still choosing: their seats are held, not sold. */
   holding: boolean;
-}
-
-const halls = new Map<HallKey, Hall>();
-
-/** A hall with every seat free, at the prices it opened with. */
-export function emptyHall(hallKey: HallKey): Hall {
-  let hall = halls.get(hallKey);
-  if (!hall) {
-    hall = generateHall({ ...hallsByKey[hallKey], bookedRatio: 0, heldRatio: 0 });
-    halls.set(hallKey, hall);
-  }
-  return hall;
 }
 
 const FIRST = [
@@ -55,8 +44,12 @@ function demand(show: Showtime, rng: () => number): number {
 
 const sold = new Map<string, Party[]>();
 
-/** Who has booked a showing, before anyone using this browser did anything. */
+/**
+ * Who has booked a showing, before anyone using this browser did anything. Nobody, for what the staff
+ * put on themselves: it has only just gone on sale.
+ */
 export function partiesFor(show: Showtime): Party[] {
+  if (show.added || !isSample(show.hallKey)) return [];
   const known = sold.get(show.id);
   if (known) return known;
   const hall = emptyHall(show.hallKey);
@@ -138,8 +131,9 @@ export const HISTORY_DAYS = 14;
 
 const histories = new Map<string, Map<string, number>>();
 
-/** How often each seat was sold over the last two weeks: 0 never, 1 at every showing. */
+/** How often each seat was sold over the last two weeks: 0 never, 1 at every showing. Empty for a hall that is new. */
 export function salesHistory(hallKey: HallKey, today: string): Map<string, number> {
+  if (!isSample(hallKey)) return new Map();
   const key = `${hallKey}|${today}`;
   const known = histories.get(key);
   if (known) return known;

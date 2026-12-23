@@ -10,12 +10,15 @@ import { HallCard } from '../components/HallCard';
 import { Logo } from '../components/Logo';
 import { Picker } from '../components/Picker';
 import { hallLabels } from '../data/halls';
-import { dateOf, findShowtime, formatDay, formatTime, hallsByKey, hallTitle } from '../data/showtimes';
-import { showingOf } from '../data/showing';
+import { hallTitle, hallsByKey, isSample } from '../data/cinemaHalls';
+import { closed, showingOf } from '../data/showing';
+import { hasStarted } from '../data/schedule';
+import { dateOf, formatDay, formatTime } from '../data/showtimes';
 import { useHydrated, useToday } from '../hooks';
 import { absoluteUrl, paths } from '../paths';
 import { bookingStore } from '../state/booking';
-import { showingNow } from '../state/cinema';
+import { showingNow, useShowtime } from '../state/cinema';
+import { CancelledPage } from './CancelledPage';
 import { NotFoundPage } from './NotFoundPage';
 
 interface SeatsPageProps {
@@ -25,24 +28,36 @@ interface SeatsPageProps {
 }
 
 export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
-  // Memoized: a new showtime object each render would rebuild the hall and reset the picker.
-  const showtime = useMemo(() => findShowtime(showtimeId), [showtimeId]);
+  const { showtime, cancelled } = useShowtime(showtimeId);
   const router = useRouter();
   const today = useToday();
   const hydrated = useHydrated();
-  // The hall as it was on arriving: a new one would start the picker over, seats and all.
-  const hall = useMemo(() => (showtime ? (hydrated ? showingNow(showtime) : showingOf(showtime)).hall : null), [showtime, hydrated]);
   // Coming back from checkout: the seats held for this show, with their hold.
   const [restore] = useState(() => {
     const selection = bookingStore.getState().selection;
     return selection?.showtimeId === showtimeId ? selection : null;
   });
+  const [holding] = useState(() => !!restore && restore.holdExpiresAt > Date.now());
+  // The hall as it was on arriving: a new one would start the picker over, seats and all.
+  const { hall, started } = useMemo(() => {
+    const here = !!showtime && !cancelled && (hydrated || isSample(showtime.hallKey));
+    if (!here) return { hall: null, started: false };
+    if (!hydrated) return { hall: showingOf(showtime).hall, started: false };
+    // Once the film is on, the hall is there to look around (shared links stay good) but not to book.
+    // Whoever already holds seats may finish.
+    const started = hasStarted(showtime) && !holding;
+    const { hall } = showingNow(showtime);
+    return { hall: started ? closed(hall) : hall, started };
+  }, [showtime, cancelled, hydrated, holding]);
 
   const topRef = useRef<HTMLDivElement>(null);
   const topHeight = useElementHeight(topRef);
 
-  if (!showtime || !hall) return <NotFoundPage what="showtime" />;
-  const number = hallLabels[hallsByKey[showtime.hallKey].id]?.number ?? 1;
+  if (!showtime) return <NotFoundPage what="showtime" />;
+  // The server can't know about imported halls or what the staff changed.
+  if (!hydrated && !hall) return <div className="h-dvh" aria-busy="true" />;
+  if (cancelled || !hall) return <CancelledPage showtime={showtime} />;
+  const number = isSample(showtime.hallKey) ? hallLabels[hallsByKey[showtime.hallKey].id]?.number : undefined;
 
   const onSelectionChange = (seats: Seat[]) => bookingStore.getState().setSelection(showtime.id, seats);
   const onConfirm = (seats: Seat[]) => {
@@ -89,6 +104,14 @@ export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
               </h1>
               <p className="truncate text-sm text-usher">
                 {formatDay(showtime.date, today ? dateOf(today) : null)} at {formatTime(showtime.time)}, {hallTitle(showtime.hallKey)}
+                {started && (
+                  <>
+                    . Booking has closed.{' '}
+                    <Link href={paths.movie(showtime.movieId)} className="pointer-events-auto rounded font-medium text-gold hover:text-gold-light">
+                      Other showings
+                    </Link>
+                  </>
+                )}
               </p>
             </div>
             <Link href={paths.demo()} className="pointer-events-auto hidden rounded-md sm:block" aria-label="Seatfirst, all movies">

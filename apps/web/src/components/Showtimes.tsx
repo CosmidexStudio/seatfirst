@@ -2,21 +2,11 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import {
-  HALL_KEYS,
-  dateOf,
-  formatDay,
-  formatTime,
-  freeSeats,
-  hallFeatures,
-  hallTitle,
-  showtimesFor,
-  upcomingDates,
-  type Showtime,
-} from '../data/showtimes';
+import { hallFeatures, hallTitle } from '../data/cinemaHalls';
+import { dateOf, formatDay, formatTime, freeSeats, upcomingDates, type Showtime } from '../data/showtimes';
 import { useToday } from '../hooks';
 import { paths } from '../paths';
-import { useShowing } from '../state/cinema';
+import { useHallKeys, useOnSale, useShowing } from '../state/cinema';
 import { SeatPlan } from './SeatPlan';
 
 /** A film's showings for the next few days. Which days those are depends on where the visitor is, so the browser fills them in. */
@@ -28,7 +18,10 @@ export function Showtimes({ movieId }: { movieId: string }) {
 }
 
 function Days({ movieId, dates }: { movieId: string; dates: string[] }) {
-  const [date, setDate] = useState(dates[0]!);
+  const shows = useOnSale()?.filter((s) => s.movieId === movieId) ?? [];
+  const [picked, setDate] = useState<string | null>(null);
+  // Late in the day there may be nothing left today: start on the first day there is.
+  const date = picked ?? shows[0]?.date ?? dates[0]!;
 
   return (
     <>
@@ -47,23 +40,26 @@ function Days({ movieId, dates }: { movieId: string; dates: string[] }) {
           </button>
         ))}
       </div>
-      <Halls movieId={movieId} date={date} />
+      <Halls shows={shows.filter((s) => s.date === date)} today={date === dates[0]} />
     </>
   );
 }
 
-function Halls({ movieId, date }: { movieId: string; date: string }) {
-  const shows = showtimesFor(movieId, date);
+function Halls({ shows, today }: { shows: Showtime[]; today: boolean }) {
+  const keys = useHallKeys();
   // A film isn't in every hall every day.
-  const halls = HALL_KEYS.filter((key) => shows.some((s) => s.hallKey === key));
+  const halls = keys.filter((key) => shows.some((s) => s.hallKey === key));
 
+  if (halls.length === 0) {
+    return <p className="mt-10 border-t border-white/10 pt-8 text-lg text-usher">{today ? 'No more showings today. Try another day.' : 'Not showing on this day. Try another.'}</p>;
+  }
   return (
     <ul className="mt-10">
       {halls.map((key) => (
         <li key={key} className="grid gap-x-10 gap-y-6 border-t border-white/10 py-8 md:grid-cols-[15rem_1fr] md:py-10">
           <div>
             <h3 className="font-display text-3xl leading-none font-extrabold text-screen">{hallTitle(key)}</h3>
-            <p className="mt-2 text-[0.9375rem] text-usher">{hallFeatures[key]}</p>
+            <p className="mt-2 text-[0.9375rem] text-usher">{hallFeatures(key)}</p>
           </div>
           <ul className="grid grid-cols-2 gap-x-3 gap-y-8 sm:grid-cols-3 sm:gap-x-5">
             {shows

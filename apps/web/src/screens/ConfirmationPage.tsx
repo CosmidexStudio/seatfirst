@@ -6,18 +6,21 @@ import { CheckIcon, ShareIcon } from '../components/icons';
 import { ScreenMessage } from '../components/ScreenMessage';
 import { PageShell } from '../components/SiteHeader';
 import { YourSeats } from '../components/YourSeats';
-import { findShowtime, formatLongDay, formatTime, hallTitle } from '../data/showtimes';
+import { hallTitle } from '../data/cinemaHalls';
+import { formatLongDay, formatTime } from '../data/showtimes';
 import { describeSeats, formatMoney } from '../format';
 import { useHydrated } from '../hooks';
 import { absoluteUrl, paths } from '../paths';
 import { useBooking, type Booking } from '../state/booking';
-import { useBookingNow } from '../state/cinema';
+import { useBookingNow, useShowtime } from '../state/cinema';
+import { CancelledPage } from './CancelledPage';
 import { NotFoundPage } from './NotFoundPage';
 
 export function ConfirmationPage({ reference }: { reference: string }) {
   const booking = useBooking((s) => s.bookings[reference]);
   const { seats, moved, refunded } = useBookingNow(booking);
-  const showtime = booking ? findShowtime(booking.showtimeId) : undefined;
+  const { showtime, cancelled, retimedAt } = useShowtime(booking?.showtimeId ?? '');
+  const retimed = !!booking && retimedAt !== null && retimedAt > booking.bookedAt;
   // Tickets are in the browser's storage: until it has been read, don't say this one is missing.
   if (!useHydrated()) return <PageShell>{null}</PageShell>;
   if (!booking || !showtime) return <NotFoundPage what="ticket" />;
@@ -30,6 +33,14 @@ export function ConfirmationPage({ reference }: { reference: string }) {
     );
   }
 
+  if (cancelled) {
+    return (
+      <CancelledPage showtime={showtime}>
+        The cinema paid back {formatMoney(booking.total)}. This being a demo, no money moved.
+      </CancelledPage>
+    );
+  }
+
   // Friends get the view from the middle seat of the booking.
   const middle = [...seats].sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number)[
     Math.floor(seats.length / 2)
@@ -38,9 +49,10 @@ export function ConfirmationPage({ reference }: { reference: string }) {
   return (
     <PageShell>
       <h1 tabIndex={-1} className="title outline-none">
-        {moved ? 'You have new seats' : 'You’re booked'}
+        {moved ? 'You have new seats' : retimed ? 'You have a new time' : 'You’re booked'}
       </h1>
       <p className="mt-4 text-lg text-usher">{moved && `The cinema moved you from ${describeSeats(booking.seats).replace(/^R/, 'r')}. The same code still works. `}
+        {retimed && `The film now starts at ${formatTime(showtime.time)}. `}
         {!moved && 'Show the code at the door. '}
         Your {seats.length === 1 ? 'seat is' : 'seats are'} lit on the plan.</p>
 

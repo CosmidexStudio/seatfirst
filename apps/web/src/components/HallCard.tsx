@@ -5,7 +5,8 @@ import type { Hall } from '@seatfirst/seat-picker/core';
 
 interface HallCardProps {
   hall: Hall;
-  number: number;
+  /** Its number in the cinema, if it has one. */
+  number?: number;
 }
 
 /** The cinema and its free seats, quietly: the film and the hall are named at the top of the page. Details are one click away. */
@@ -36,7 +37,8 @@ export function HallCard({ hall, number }: HallCardProps) {
       <dl id={detailsId} hidden={!open} className="mt-2 grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm sm:grid">
         <dt className="text-usher">Hall</dt>
         <dd>
-          {number}, {hall.name}
+          {number && `${number}, `}
+          {hall.name}
         </dd>
         <dt className="text-usher">Screen</dt>
         <dd>

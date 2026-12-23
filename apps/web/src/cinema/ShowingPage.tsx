@@ -1,26 +1,77 @@
 'use client';
 
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import type { Seat } from '@seatfirst/seat-picker/core';
 import { seatsNearby, type Sale } from '../data/showing';
-import { dateOf, findShowtime, formatDay, formatTime, hallTitle, type Showtime } from '../data/showtimes';
-import type { Movie } from '../data/movies';
+import { findHall, hallTitle } from '../data/cinemaHalls';
+import { clashOf, isAhead } from '../data/schedule';
+import { dateOf, formatDay, formatTime, minutesOf, type Showtime } from '../data/showtimes';
+import { findMovie, type Movie } from '../data/movies';
 import { describeSeats, formatDollars, formatMoney } from '../format';
-import { useHydrated, useToday } from '../hooks';
+import { useHydrated, useMinuteOfDay, useToday } from '../hooks';
 import { paths } from '../paths';
 import { NotFoundPage } from '../screens/NotFoundPage';
-import { cinemaStore, useShowing } from '../state/cinema';
+import { cinemaStore, useProgram, useShowing, useShowtime } from '../state/cinema';
 import { BackLink, CinemaShell, DoneLine, Swatch, type Done } from './parts';
 import { DOCKED, PLAN, seatCount } from './plan';
 import { StaffPlan } from './StaffPlan';
+import { checkStart } from './start';
+import { StartField } from './StartField';
 
 /** One showing for the staff: who sits where, and the seats kept back from it. */
 export function ShowingPage({ showtimeId, booking }: { showtimeId: string; booking?: string }) {
-  const show = useMemo(() => findShowtime(showtimeId), [showtimeId]);
+  const { showtime: show, cancelled } = useShowtime(showtimeId);
   const hydrated = useHydrated();
   if (!show) return <NotFoundPage what="showtime" />;
-  return <CinemaShell>{hydrated ? <Staffed show={show} booking={booking} /> : <div className="min-h-dvh" aria-busy="true" />}</CinemaShell>;
+  return <CinemaShell>{hydrated ? cancelled ? <Out show={show} /> : <Staffed show={show} booking={booking} /> : <div className="min-h-dvh" aria-busy="true" />}</CinemaShell>;
+}
+
+/** A showing taken out of the program. */
+function Out({ show }: { show: Showtime & { movie: Movie } }) {
+  const there = !!findHall(show.hallKey);
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => title.current?.focus(), []);
+  const today = useToday();
+  const minute = useMinuteOfDay() ?? 0;
+  const dates = useMemo(() => [show.date], [show.date]);
+  const others = useProgram(dates).filter((s) => s.hallKey === show.hallKey);
+  const ahead = !!today && isAhead(show, today, minute);
+  // Something else may have taken its place.
+  const clash = clashOf(others, minutesOf(show.time), show.movie.runtime);
+  const taken = clash && clash.gap < 0 ? clash.show : null;
+  return (
+    <>
+      <BackLink href={paths.cinema()}>All showings</BackLink>
+      <h1 ref={title} tabIndex={-1} className="mt-5 font-display text-6xl leading-[0.9] font-extrabold text-screen outline-none sm:text-7xl">
+        {show.movie.title}
+      </h1>
+      <p className="mt-4 text-lg text-usher">
+        {formatDay(show.date)} at {formatTime(show.time)}, {hallTitle(show.hallKey)}
+      </p>
+      <p className="mt-10 max-w-[56ch] text-lg leading-relaxed text-screen">
+        {there
+          ? 'This showing is cancelled. It’s off sale, and everyone who booked has been paid back. Put it back on and their bookings count again.'
+          : 'The hall for this showing was deleted, so it’s off sale.'}
+      </p>
+      {there && !ahead && <p className="mt-4 text-usher">Its start has passed, so it can’t go back on.</p>}
+      {there && ahead && taken && (
+        <p className="mt-4 text-usher">
+          It can’t go back on while{' '}
+          <Link href={paths.cinemaShowing(taken.id)} className="rounded font-medium text-gold hover:text-gold-light">
+            {findMovie(taken.movieId)!.title}
+          </Link>{' '}
+          is in its place at {formatTime(taken.time)}.
+        </p>
+      )}
+      {there && ahead && !taken && (
+        <button type="button" onClick={() => cinemaStore.getState().setCancelled(show.id, false)} className="btn btn-primary mt-6">
+          Put it back on
+        </button>
+      )}
+    </>
+  );
 }
 
 type Mode =
@@ -41,7 +92,11 @@ function Staffed({ show, booking }: { show: Showtime & { movie: Movie }; booking
   const open = mode.kind === 'seats' ? undefined : sales.find((s) => s.reference === mode.reference);
   const inTrouble = useMemo(() => new Set(stranded), [stranded]);
 
-  const named = (ids: Iterable<string>) => describeSeats([...ids].flatMap((id) => seatById.get(id) ?? []));
+  const named = (ids: readonly string[]) => {
+    const there = ids.flatMap((id) => seatById.get(id) ?? []);
+    const gone = ids.filter((id) => !seatById.has(id));
+    return [there.length > 0 ? describeSeats(there) : '', gone.length > 0 ? `${gone.join(', ')} (no longer in the hall)` : ''].filter(Boolean).join(' and ');
+  };
   const act = (text: string, change: () => void) => {
     const before = cinemaStore.getState();
     change();
@@ -103,6 +158,7 @@ function Staffed({ show, booking }: { show: Showtime & { movie: Movie }; booking
           <span className="font-semibold text-screen">{formatDollars(takings)}</span> from {sold} of {hall.seats.length} seats
         </p>
       </div>
+      {today && <Change show={show} today={today} sales={sales} act={act} />}
 
       <div className="mt-10 max-lg:flex max-lg:flex-col max-lg:gap-8 lg:grid lg:grid-cols-[1fr_23rem] lg:items-start lg:gap-x-14">
         <div>
@@ -168,7 +224,7 @@ function Staffed({ show, booking }: { show: Showtime & { movie: Movie }; booking
           ) : mode.kind === 'seats' && mode.ids.size > 0 ? (
             <FreeSeats
               seats={[...mode.ids].flatMap((id) => seatById.get(id) ?? [])}
-              text={named(mode.ids)}
+              text={named([...mode.ids])}
               hallHref={paths.cinemaHall(show.hallKey)}
               onOff={(ids, off) => {
                 act(off ? `${seatCount(ids.length)} kept back from this showing.` : `${seatCount(ids.length)} back on sale.`, () => cinemaStore.getState().setOffFor(show.id, ids, off));
@@ -191,6 +247,93 @@ function Staffed({ show, booking }: { show: Showtime & { movie: Movie }; booking
   );
 }
 
+interface ChangeProps {
+  show: Showtime;
+  today: string;
+  sales: readonly Sale[];
+  act: (text: string, change: () => void) => void;
+}
+
+/** Start it at another time, or cancel it: until it starts. */
+function Change({ show, today, sales, act }: ChangeProps) {
+  const minute = useMinuteOfDay() ?? 0;
+  const [open, setOpen] = useState<'time' | 'cancel' | null>(null);
+  const [time, setTime] = useState(show.time);
+  // The buttons to go back to, for the keyboard, once a form closes.
+  const buttons = useRef<HTMLDivElement>(null);
+  const close = () => {
+    flushSync(() => setOpen(null));
+    buttons.current?.querySelector('button')?.focus();
+  };
+  const dates = useMemo(() => [show.date], [show.date]);
+  const others = useProgram(dates).filter((s) => s.hallKey === show.hallKey && s.id !== show.id);
+  if (!isAhead(show, today, minute)) return null;
+
+  if (open === 'time') {
+    const { runtime } = findMovie(show.movieId)!;
+    const check = checkStart(time, { date: show.date, runtime, others, today, minute });
+    return (
+      <form
+        aria-label="Change the start"
+        className="mt-6 max-w-md rounded-xl bg-[#141010] p-5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!check.ok || time === show.time) return;
+          act(`Now starts at ${formatTime(time)}.${sales.length > 0 ? ' Everyone keeps their seats.' : ''}`, () => cinemaStore.getState().retime(show.id, time));
+          close();
+        }}
+      >
+        <StartField autoFocus time={time} check={check} onTime={setTime} />
+        <div className="mt-5 flex gap-2">
+          <button type="submit" disabled={!check.ok || time === show.time} className="btn btn-primary btn-sm">
+            Change the start
+          </button>
+          <button type="button" onClick={close} className="btn btn-secondary btn-sm">
+            Keep {formatTime(show.time)}
+          </button>
+        </div>
+      </form>
+    );
+  }
+  if (open === 'cancel') {
+    const paid = sales.reduce((sum, s) => sum + s.paid, 0);
+    return (
+      <div className="mt-6 max-w-md rounded-xl bg-[#141010] p-5">
+        <p className="text-screen">
+          {sales.length === 0
+            ? 'Cancel this showing? Nobody has booked it yet.'
+            : `Cancel this showing and refund ${sales.length === 1 ? 'the one booking' : `all ${sales.length} bookings`}, ${formatMoney(paid)} plus ${sales.length === 1 ? 'the booking fee' : 'the booking fees'}?`}
+        </p>
+        <div className="mt-4 flex gap-2">
+          <button type="button" onClick={() => cinemaStore.getState().setCancelled(show.id, true)} className="btn btn-primary btn-sm">
+            Cancel the showing
+          </button>
+          <button type="button" autoFocus onClick={close} className="btn btn-secondary btn-sm">
+            Keep it
+          </button>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div ref={buttons} className="mt-6 flex flex-wrap gap-2">
+      <button
+        type="button"
+        onClick={() => {
+          setTime(show.time);
+          setOpen('time');
+        }}
+        className="btn btn-secondary btn-sm"
+      >
+        Change the start
+      </button>
+      <button type="button" onClick={() => setOpen('cancel')} className="btn btn-secondary btn-sm">
+        Cancel the showing…
+      </button>
+    </div>
+  );
+}
+
 function Bookings({ sales, named, trouble, onOpen }: { sales: Sale[]; named: (ids: string[]) => string; trouble: ReadonlySet<string>; onOpen: (reference: string) => void }) {
   // Whoever needs new seats comes first.
   const needs = (s: Sale) => s.seats.some((id) => trouble.has(id));
@@ -198,16 +341,17 @@ function Bookings({ sales, named, trouble, onOpen }: { sales: Sale[]; named: (id
   return (
     <section aria-labelledby="bookings-title">
       <h2 id="bookings-title" className="text-xl font-semibold text-screen">
-        {sales.length} bookings
+        {sales.length === 0 ? 'No bookings yet' : sales.length === 1 ? 'One booking' : `${sales.length} bookings`}
       </h2>
-      <ul className="mt-3 max-h-[28rem] overflow-y-auto [scrollbar-width:thin] border-y border-white/10 pr-1" tabIndex={0} aria-label="Bookings, front row first">
+      {sales.length === 0 && <p className="mt-3 leading-relaxed text-usher">It’s on sale. Bookings show up here as they’re made.</p>}
+      <ul hidden={sales.length === 0} className="mt-3 max-h-[28rem] overflow-y-auto [scrollbar-width:thin] border-y border-white/10 pr-1" tabIndex={0} aria-label="Bookings, front row first">
         {list.map((s) => (
           <li key={s.reference} className="border-b border-white/[0.07] last:border-0">
             <button type="button" onClick={() => onOpen(s.reference)} className="group block w-full rounded py-2.5 text-left">
               <span className={`block font-medium transition-colors group-hover:text-gold ${s.here ? 'text-gold' : 'text-screen'}`}>{s.name}</span>
               <span className={`block text-sm ${needs(s) ? 'text-velvet' : 'text-usher'}`}>
                 {named(s.seats)}
-                {needs(s) && ', off sale now'}
+                {needs(s) && ', needs new seats'}
               </span>
             </button>
           </li>
@@ -232,7 +376,7 @@ function OpenBooking({ sale, seats, stranded, refunding, onMove, onAskRefund, on
   return (
     <section aria-label={`Booking ${sale.reference}`} className={DOCKED}>
       <h2 className="text-2xl leading-tight font-semibold text-screen">{sale.name}</h2>
-      {stranded && <p className="mt-2 font-medium text-velvet">These seats were taken off sale after they were booked. Find them new ones.</p>}
+      {stranded && <p className="mt-2 font-medium text-velvet">These seats were taken off sale, or out of the hall, after they were booked. Find them new ones.</p>}
       <dl className="mt-4 grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5">
         <dt className="text-usher">Seats</dt>
         <dd className="text-screen">{seats}</dd>

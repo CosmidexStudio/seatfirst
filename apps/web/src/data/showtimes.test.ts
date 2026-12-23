@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { movies } from './movies';
-import { HALL_KEYS, findShowtime, firstShowtime, formatDay, formatTime, minutesOf, program, showtimesFor, upcomingDates } from './showtimes';
+import { SAMPLE_KEYS } from './cinemaHalls';
+import { findShowtime, formatDay, formatTime, minutesOf, program, upcomingDates } from './showtimes';
 
 const now = new Date(2026, 11, 19, 10, 0);
 
@@ -16,7 +17,7 @@ describe('showtimes', () => {
       const date = `2026-12-${String(day).padStart(2, '0')}`;
       const shows = program(date);
       expect(program(date)).toEqual(shows);
-      for (const key of HALL_KEYS) {
+      for (const key of SAMPLE_KEYS) {
         const inHall = shows.filter((s) => s.hallKey === key);
         expect(inHall.length).toBeGreaterThanOrEqual(4);
         inHall.slice(1).forEach((show, i) => {
@@ -25,16 +26,16 @@ describe('showtimes', () => {
           expect(minutesOf(show.time) - ends).toBeGreaterThanOrEqual(30);
         });
       }
-      for (const movie of movies) expect(showtimesFor(movie.id, date).length).toBeGreaterThanOrEqual(2);
+      for (const movie of movies) expect(shows.filter((s) => s.movieId === movie.id).length).toBeGreaterThanOrEqual(2);
       expect(new Set(shows.map((s) => s.id)).size).toBe(shows.length);
     }
-    expect(firstShowtime('grand', now)).toMatchObject({ hallKey: 'grand', date: '2026-12-19' });
   });
 
   it('reads a showtime id back', () => {
-    const show = showtimesFor('static-bloom', '2026-12-20')[0]!;
+    const show = program('2026-12-20').find((s) => s.movieId === 'static-bloom')!;
     expect(findShowtime(show.id)).toMatchObject({ ...show, movie: { id: 'static-bloom' } });
-    expect(findShowtime('static-bloom--2026-12-20--attic--1930')).toBeUndefined();
+    // Imported halls have ids of their own, and a second showing at the same start a number.
+    expect(findShowtime('static-bloom--2026-12-20--hall-9-k3x2p--1930-2')).toMatchObject({ hallKey: 'hall-9-k3x2p', time: '19:30' });
     expect(findShowtime('nope--2026-12-20--grand--1930')).toBeUndefined();
   });
 

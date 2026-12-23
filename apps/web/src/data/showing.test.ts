@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import type { Booking } from '../state/booking';
 import { createCinemaStore } from '../state/cinema';
-import { emptyHall, partiesFor, salesHistory } from './sales';
+import { SAMPLE_KEYS, emptyHall } from './cinemaHalls';
+import { partiesFor, salesHistory } from './sales';
 import { NO_CHANGES, NO_SETUP, hallAsSet, priceBands, rehouse, rowSales, showingOf, underpriced, type RowSales } from './showing';
-import { HALL_KEYS, program } from './showtimes';
+import { program } from './showtimes';
 
 const show = program('2026-12-19').find((s) => s.hallKey === 'stadium')!;
 const at = (showing: ReturnType<typeof showingOf>, id: string) => showing.hall.seats.find((s) => s.id === id)!;
@@ -19,7 +20,7 @@ describe('made-up sales', () => {
   });
 
   it('fills the middle of the hall before the front row', () => {
-    for (const key of HALL_KEYS) {
+    for (const key of SAMPLE_KEYS) {
       const rows = rowSales(emptyHall(key), salesHistory(key, '2026-12-19'));
       expect(rows[Math.floor(rows.length * 0.6)]!.share).toBeGreaterThan(rows[0]!.share + 0.15);
     }
@@ -103,7 +104,7 @@ describe('the cinema’s settings', () => {
   });
 
   it('groups seats by price, dearest first', () => {
-    const bands = priceBands(hallAsSet({ hallKey: 'stadium' }));
+    const bands = priceBands(hallAsSet('stadium'));
     expect(bands.map((b) => b.price)).toEqual([14.5, 12.5]);
     expect(bands.reduce((n, b) => n + b.seats.length, 0)).toBe(emptyHall('stadium').seats.length);
   });

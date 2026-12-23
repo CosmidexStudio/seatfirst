@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { SAMPLE_KEYS } from '../data/cinemaHalls';
 import { NO_SETUP, showingOf, type HallSetup } from '../data/showing';
 import { program } from '../data/showtimes';
 import { noticesFor } from './attention';
@@ -6,7 +7,7 @@ import { noticesFor } from './attention';
 const today = '2026-12-19';
 const shows = [...program(today), ...program('2026-12-20')];
 const notices = (setup: HallSetup, minute: number) =>
-  noticesFor(shows, shows.map((s) => showingOf(s, s.hallKey === 'stadium' ? setup : NO_SETUP)), { stadium: setup }, today, minute);
+  noticesFor(SAMPLE_KEYS, shows, shows.map((s) => showingOf(s, s.hallKey === 'stadium' ? setup : NO_SETUP)), { stadium: setup }, today, minute);
 
 describe('what the staff should know', () => {
   it('has nobody to move while every seat is on sale', () => {

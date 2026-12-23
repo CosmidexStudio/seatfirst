@@ -3,16 +3,19 @@
 import Link from 'next/link';
 import { useId, useMemo, useState, type FormEvent } from 'react';
 import type { Hall, Seat } from '@seatfirst/seat-picker/core';
-import { HISTORY_DAYS, emptyHall, salesHistory } from '../data/sales';
-import { NO_CHANGES, hallAsSet, priceBands, rehouse, rowSales, showingOf, underpriced } from '../data/showing';
-import { dateOf, firstShowtime, formatDay, formatTime, hallTitle, program, upcomingDates, type HallKey, type Showtime } from '../data/showtimes';
+import { emptyHall, findHall, hallTitle, isSample, type HallKey } from '../data/cinemaHalls';
+import { HISTORY_DAYS, salesHistory } from '../data/sales';
+import { isAhead } from '../data/schedule';
+import { NO_CHANGES, hallAsSet, openingSetup, priceBands, rehouse, rowSales, showingOf, underpriced } from '../data/showing';
+import { dateOf, formatDay, formatTime, upcomingDates } from '../data/showtimes';
 import { findMovie } from '../data/movies';
 import { describeSeats, formatDollars, formatMoney } from '../format';
-import { useMinuteOfDay, useToday } from '../hooks';
+import { useMinuteOfDay, usePageTitle, useToday } from '../hooks';
 import { paths } from '../paths';
-import { cinemaStore, useCinema } from '../state/cinema';
+import { NotFoundPage } from '../screens/NotFoundPage';
+import { cinemaStore, useCinema, useHallKeys, useOnSale, useProgram } from '../state/cinema';
 import { useBooking } from '../state/booking';
-import { isAhead, rowNames } from './attention';
+import { rowNames } from './attention';
 import { BackLink, CinemaShell, DoneLine, Swatch, type Done } from './parts';
 import { DOCKED, PLAN, between, seatCount } from './plan';
 import { StaffPlan } from './StaffPlan';
@@ -26,17 +29,25 @@ const SALES = ['#3a2d29', PLAN.sold] as const;
 /** One hall: what its seats cost, which are off sale, and how they sell. */
 export function HallSetupPage({ hallKey, view: first }: { hallKey: HallKey; view: View }) {
   const today = useToday();
+  // Only the browser knows the imported halls.
+  const known = useHallKeys().includes(hallKey);
+  if (today && !known) return <NotFoundPage what="hall" />;
   return <CinemaShell>{today ? <Setup hallKey={hallKey} today={today} first={first} /> : <div className="min-h-dvh" aria-busy="true" />}</CinemaShell>;
 }
 
 function Setup({ hallKey, today, first }: { hallKey: HallKey; today: string; first: View }) {
   const setup = useCinema((s) => s.halls[hallKey]);
-  const hall = useMemo(() => hallAsSet({ hallKey }, setup), [hallKey, setup]);
+  // An imported hall can be edited in another window: `base` is then a new one.
+  const base = findHall(hallKey);
+  const hall = useMemo(() => base && hallAsSet(hallKey, setup), [hallKey, setup, base])!;
+  const next = useOnSale()?.find((s) => s.hallKey === hallKey);
+  const own = !isSample(hallKey);
+  usePageTitle(`Prices, ${hallTitle(hallKey)}`);
   const history = useMemo(() => salesHistory(hallKey, today), [hallKey, today]);
   const [view, setView] = useState<View>(first);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const [done, setDone] = useState<Done | null>(null);
-  const changed = !!setup && (setup.off.length > 0 || Object.keys(setup.prices).length > 0);
+  const changed = !!setup && (setup.off.length !== openingSetup(hallKey).off.length || Object.keys(setup.prices).length > 0);
 
   const bands = useMemo(() => priceBands(hall), [hall]);
   const colorOf = useMemo(() => {
@@ -45,12 +56,12 @@ function Setup({ hallKey, today, first }: { hallKey: HallKey; today: string; fir
   }, [bands]);
   /** The hall's own range fills the scale, so the pattern shows even when everything sells well. */
   const range = useMemo(() => {
-    const all = [...history.values()];
+    const all = history.size > 0 ? [...history.values()] : [0];
     return { low: Math.min(...all), high: Math.max(...all) };
   }, [history]);
   const fill = useMemo(
     () => (s: Seat) =>
-      view === 'prices' ? (s.status === 'blocked' ? PLAN.free : colorOf(s.price)) : between(SALES[0], SALES[1], (history.get(s.id)! - range.low) / Math.max(0.01, range.high - range.low)),
+      view === 'prices' ? (s.status === 'blocked' ? PLAN.free : colorOf(s.price)) : between(SALES[0], SALES[1], ((history.get(s.id) ?? 0) - range.low) / Math.max(0.01, range.high - range.low)),
     [view, colorOf, history, range],
   );
 
@@ -67,7 +78,7 @@ function Setup({ hallKey, today, first }: { hallKey: HallKey; today: string; fir
     setSelected(new Set());
   };
   const describe = (s: Seat) =>
-    `Row ${s.row}, seat ${s.number}. ${s.status === 'blocked' ? 'Off sale' : formatMoney(s.price)}. Sold at ${Math.round(history.get(s.id)! * 100)}% of showings.`;
+    `Row ${s.row}, seat ${s.number}. ${s.status === 'blocked' ? 'Off sale' : formatMoney(s.price)}.${history.size > 0 ? ` Sold at ${Math.round(history.get(s.id)! * 100)}% of showings.` : ''}`;
 
   const chosen = hall.seats.filter((s) => selected.has(s.id));
 
@@ -126,9 +137,17 @@ function Setup({ hallKey, today, first }: { hallKey: HallKey; today: string; fir
           )}
           <ToMove hallKey={hallKey} today={today} act={act} />
           <div className="mt-8 flex flex-wrap gap-x-6 gap-y-2 border-t border-white/10 pt-5 font-medium">
-            <Link href={paths.seats(firstShowtime(hallKey, dateOf(today)).id)} className="rounded text-gold hover:text-gold-light">
+            <Link href={next ? paths.seats(next.id) : own ? paths.hall(hallKey) : paths.demo()} className="rounded text-gold hover:text-gold-light">
               See it as a moviegoer does
             </Link>
+            <Link href={paths.cinema(hallKey)} className="rounded text-gold hover:text-gold-light">
+              Add a showing
+            </Link>
+            {own && (
+              <Link href={paths.importHall(hallKey)} className="rounded text-gold hover:text-gold-light">
+                Edit the hall
+              </Link>
+            )}
             {changed && (
               <button
                 type="button"
@@ -185,6 +204,16 @@ function Prices({ hall, hallKey, bands, colorOf, onPick }: { hall: Hall; hallKey
 
 function Sales({ hall, history, range, onPick }: { hall: Hall; history: ReadonlyMap<string, number>; range: { low: number; high: number }; onPick: (ids: string[]) => void }) {
   const rows = useMemo(() => rowSales(hall, history), [hall, history]);
+  if (history.size === 0) {
+    return (
+      <section aria-labelledby="sales-title">
+        <h2 id="sales-title" className="text-xl font-semibold text-screen">
+          Nothing to show yet
+        </h2>
+        <p className="mt-3 leading-relaxed text-usher">This hall is new. Once films have played here, the plan shows how often each seat sells.</p>
+      </section>
+    );
+  }
   const byShare = [...rows].sort((a, b) => b.share - a.share);
   const best = byShare.slice(0, 3).map((r) => r.row).sort();
   const last = byShare.at(-1)!;
@@ -296,19 +325,20 @@ function ToMove({ hallKey, today, act }: { hallKey: HallKey; today: string; act:
   const setup = useCinema((s) => s.halls[hallKey]);
   const showings = useCinema((s) => s.showings);
   const bookings = useBooking((s) => s.bookings);
+  const dates = useMemo(() => upcomingDates(dateOf(today)), [today]);
+  const program = useProgram(dates);
   const list = useMemo(() => {
-    if (!setup || setup.off.length === 0) return [];
-    const shows: Showtime[] = upcomingDates(dateOf(today)).flatMap(program).filter((s) => s.hallKey === hallKey && isAhead(s, today, minute));
+    const shows = program.filter((s) => s.hallKey === hallKey && isAhead(s, today, minute));
     return shows.flatMap((show) => {
       const { stranded, sales } = showingOf(show, setup, showings[show.id], Object.values(bookings));
       return sales.filter((s) => s.seats.some((id) => stranded.includes(id))).map((sale) => ({ show, sale }));
     });
-  }, [setup, showings, bookings, hallKey, today, minute]);
-  if (!setup || list.length === 0) return null;
+  }, [setup, program, showings, bookings, hallKey, today, minute]);
+  if (list.length === 0) return null;
 
   const moveAll = () => {
     const moves = [...new Set(list.map((l) => l.show))].flatMap((show) =>
-      [...rehouse(show, setup, showings[show.id] ?? NO_CHANGES, Object.values(bookings))].map(([reference, seats]) => ({ show, reference, seats })),
+      [...rehouse(show, setup ?? openingSetup(hallKey), showings[show.id] ?? NO_CHANGES, Object.values(bookings))].map(([reference, seats]) => ({ show, reference, seats })),
     );
     const left = moves.filter((m) => !m.seats).length;
     const done = moves.length - left;
@@ -322,7 +352,7 @@ function ToMove({ hallKey, today, act }: { hallKey: HallKey; today: string; act:
       <h2 id="move-title" className="font-semibold text-velvet">
         {list.length === 1 ? 'One booking needs new seats' : `${list.length} bookings need new seats`}
       </h2>
-      <p className="mt-1 text-[0.9375rem] text-usher">They had booked seats that are now off sale.</p>
+      <p className="mt-1 text-[0.9375rem] text-usher">They had booked seats that are off sale or no longer there.</p>
       <button type="button" onClick={moveAll} className="btn btn-primary btn-sm mt-3">
         {list.length === 1 ? 'Move them' : 'Move them all'} to the nearest free seats
       </button>

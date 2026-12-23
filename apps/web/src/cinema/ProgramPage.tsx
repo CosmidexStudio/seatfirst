@@ -5,39 +5,63 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SeatPlan } from '../components/SeatPlan';
 import { findMovie } from '../data/movies';
 import type { Showing } from '../data/showing';
-import { HALL_KEYS, dateOf, formatDay, formatTime, hallLabel, minutesOf, program, upcomingDates, type Showtime } from '../data/showtimes';
+import { hallLabel, hallTitle, type HallKey } from '../data/cinemaHalls';
+import { endOf } from '../data/schedule';
+import { dateOf, findShowtime, formatDay, formatTime, minutesOf, upcomingDates, type Showtime } from '../data/showtimes';
 import { describeSeats, formatDollars } from '../format';
 import { CodeSample } from '../home/CodeSample';
 import { useMinuteOfDay, useToday } from '../hooks';
 import { paths } from '../paths';
-import { useCinema, useShowings } from '../state/cinema';
+import { cinemaStore, useCinema, useHallKeys, useProgram, useShowings } from '../state/cinema';
+import { AddShowing } from './AddShowing';
 import { noticesFor } from './attention';
-import { CinemaShell } from './parts';
+import { CinemaShell, DoneLine, type Done } from './parts';
+import { dayInText } from './start';
 
 /** The staff's first page: a day's showings hall by hall, what needs them, and everyone who booked. */
-export function ProgramPage() {
+export function ProgramPage({ addTo }: { addTo?: HallKey }) {
   const today = useToday();
   return (
     <CinemaShell>
-      {today ? <Program today={today} /> : <div className="min-h-[70rem]" aria-busy="true" />}
+      {today ? <Program today={today} addTo={addTo} /> : <div className="min-h-[70rem]" aria-busy="true" />}
       <GettingGoing />
     </CinemaShell>
   );
 }
 
-function Program({ today }: { today: string }) {
+function Program({ today, addTo }: { today: string; addTo?: HallKey }) {
   const minute = useMinuteOfDay() ?? 0;
   const dates = useMemo(() => upcomingDates(dateOf(today)), [today]);
   const [date, setDate] = useState(today);
-  const shows = useMemo(() => dates.flatMap(program), [dates]);
+  const [adding, setAdding] = useState<{ hallKey?: HallKey } | null>(addTo ? { hallKey: addTo } : null);
+  const [done, setDone] = useState<Done | null>(null);
+  const keys = useHallKeys();
+  const shows = useProgram(dates);
   const showings = useShowings(shows);
   const setups = useCinema((s) => s.halls);
-  const notices = useMemo(() => noticesFor(shows, showings, setups, today, minute), [shows, showings, setups, today, minute]);
+  const notices = useMemo(() => noticesFor(keys, shows, showings, setups, today, minute), [keys, shows, showings, setups, today, minute]);
 
   const day = shows.map((show, i) => ({ show, showing: showings[i]! })).filter(({ show }) => show.date === date);
   const sold = day.reduce((sum, d) => sum + d.showing.sold, 0);
   const seats = day.reduce((sum, d) => sum + d.showing.hall.seats.length, 0);
   const takings = day.reduce((sum, d) => sum + d.showing.takings, 0);
+
+  const addButton = useRef<HTMLButtonElement>(null);
+  const closeForm = () => {
+    setAdding(null);
+    addButton.current?.focus();
+    // Reloading shouldn't open the form again.
+    if (addTo) window.history.replaceState(null, '', paths.cinema());
+  };
+  const add = (show: Showtime) => {
+    const before = cinemaStore.getState();
+    before.addShowing(show);
+    closeForm();
+    setDone({
+      text: `${findMovie(show.movieId)!.title} is on sale: ${dayInText(show.date)} at ${formatTime(show.time)}, ${hallTitle(show.hallKey)}.`,
+      undo: () => cinemaStore.getState().restore(before),
+    });
+  };
 
   return (
     <>
@@ -48,25 +72,49 @@ function Program({ today }: { today: string }) {
           </h1>
           <p className="mt-4 text-lg text-usher">
             <span className="font-semibold text-screen">{formatDollars(takings)}</span> from {sold.toLocaleString('en-US')} of{' '}
-            {seats.toLocaleString('en-US')} seats, across {day.length} showings.
+            {seats.toLocaleString('en-US')} seats, across {day.length} {day.length === 1 ? 'showing' : 'showings'}.
           </p>
         </div>
-        <div role="group" aria-label="Day" className="flex gap-2">
-          {dates.map((d) => (
-            <button
-              key={d}
-              type="button"
-              aria-pressed={d === date}
-              onClick={() => setDate(d)}
-              className={`rounded-full px-4 py-2 text-[0.9375rem] font-medium transition-colors ${d === date ? 'bg-screen text-auditorium' : 'bg-white/[0.06] text-usher hover:text-screen'}`}
-            >
-              {formatDay(d)}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+          <div role="group" aria-label="Day" className="flex gap-2">
+            {dates.map((d) => (
+              <button
+                key={d}
+                type="button"
+                aria-pressed={d === date}
+                onClick={() => setDate(d)}
+                className={`rounded-full px-4 py-2 text-[0.9375rem] font-medium transition-colors ${d === date ? 'bg-screen text-auditorium' : 'bg-white/[0.06] text-usher hover:text-screen'}`}
+              >
+                {formatDay(d)}
+              </button>
+            ))}
+          </div>
+          <button ref={addButton} type="button" onClick={() => (adding ? closeForm() : setAdding({}))} aria-expanded={!!adding} className="btn btn-primary btn-sm">
+            Add a showing
+          </button>
         </div>
       </div>
 
-      <Board day={day} minute={date === today ? minute : null} />
+      {adding ? (
+        <AddShowing
+          key={adding.hallKey ?? ''}
+          date={date}
+          shows={day.map((d) => d.show)}
+          hallKeys={keys}
+          hallKey={adding.hallKey}
+          today={today}
+          minute={minute}
+          onAdd={add}
+          onClose={closeForm}
+        />
+      ) : (
+        <div className={done ? 'mt-8' : ''}>
+          <DoneLine done={done} onUndone={() => setDone(null)} />
+        </div>
+      )}
+
+      <Board key={date} keys={keys} day={day} minute={date === today ? minute : null} onAdd={(hallKey) => setAdding({ hallKey })} />
+      <Cancelled date={date} />
 
       <div className="mt-16 grid gap-x-16 gap-y-14 lg:grid-cols-[1.25fr_1fr]">
         <section aria-labelledby="look-title">
@@ -96,13 +144,13 @@ function Program({ today }: { today: string }) {
 
 type Day = { show: Showtime; showing: Showing }[];
 
-const endOf = (show: Showtime) => minutesOf(show.time) + findMovie(show.movieId)!.runtime;
 const hourLabel = (hour: number) => formatTime(`${String(hour % 24).padStart(2, '0')}:00`).replace(':00', '');
 
 /** The day as a timetable: a row for each hall, a showing as wide as its film is long, its seats lit as they sell. */
-function Board({ day, minute }: { day: Day; minute: number | null }) {
-  const from = Math.floor(Math.min(...day.map((d) => minutesOf(d.show.time))) / 60);
-  const to = Math.ceil(Math.max(...day.map((d) => endOf(d.show))) / 60);
+function Board({ keys, day, minute, onAdd }: { keys: readonly HallKey[]; day: Day; minute: number | null; onAdd: (hallKey: HallKey) => void }) {
+  // The day as it usually runs, stretched by anything earlier or later.
+  const from = Math.floor(Math.min(11 * 60, ...day.map((d) => minutesOf(d.show.time))) / 60);
+  const to = Math.ceil(Math.max(23 * 60, ...day.map((d) => endOf(d.show))) / 60);
   const place = (m: number) => `${(((m - from * 60) / ((to - from) * 60)) * 100).toFixed(3)}%`;
   const hours = Array.from({ length: to - from }, (_, i) => from + i);
   const over = (show: Showtime) => minute !== null && endOf(show) < minute;
@@ -138,10 +186,20 @@ function Board({ day, minute }: { day: Day; minute: number | null }) {
                 </div>
               </div>
             )}
-            {HALL_KEYS.map((key) => (
+            {keys.map((key) => (
               <div key={key} className="flex border-t border-white/10">
-                <h2 className="sticky left-0 z-10 w-28 shrink-0 bg-auditorium pt-5 pr-3 leading-snug font-semibold text-screen">{hallLabel(key)}</h2>
-                <ul className="relative h-[11.5rem] flex-1">
+                <h2 className="sticky left-0 z-10 w-28 shrink-0 bg-auditorium pt-5 pr-3 leading-snug font-semibold text-screen">
+                  <span className="line-clamp-4 break-words">{hallLabel(key)}</span>
+                </h2>
+                {!day.some((d) => d.show.hallKey === key) && (
+                  <p className="flex h-24 flex-1 items-center gap-2 text-usher">
+                    Nothing on.
+                    <button type="button" onClick={() => onAdd(key)} className="rounded font-medium text-gold hover:text-gold-light">
+                      Add a showing<span className="sr-only"> in {hallTitle(key)}</span>
+                    </button>
+                  </p>
+                )}
+                <ul className={day.some((d) => d.show.hallKey === key) ? 'relative h-[11.5rem] flex-1' : 'hidden'}>
                   {day
                     .filter((d) => d.show.hallKey === key)
                     .map(({ show, showing }) => (
@@ -180,6 +238,28 @@ function Board({ day, minute }: { day: Day; minute: number | null }) {
           ))}
       </ul>
     </section>
+  );
+}
+
+/** Showings taken out of the day: still there to put back. */
+function Cancelled({ date }: { date: string }) {
+  const ids = useCinema((s) => s.schedule.cancelled);
+  const shows = ids.flatMap((id) => findShowtime(id) ?? []).filter((s) => s.date === date);
+  if (shows.length === 0) return null;
+  return (
+    <p className="mt-5 text-[0.9375rem] text-usher">
+      Cancelled:{' '}
+      {shows.map((s, i) => (
+        <span key={s.id}>
+          {i > 0 && ', '}
+          <Link href={paths.cinemaShowing(s.id)} className="rounded font-medium text-gold hover:text-gold-light">
+            {s.movie.title}
+          </Link>{' '}
+          in {hallLabel(s.hallKey)}
+        </span>
+      ))}
+      .
+    </p>
   );
 }
 
@@ -271,9 +351,10 @@ function FindBooking({ shows, showings }: { shows: readonly Showtime[]; showings
 
 const STEPS = [
   { title: 'Bring in your hall', text: 'Start from the architect’s floor plan or your ticketing system’s seat list, and fix anything on the plan.', href: paths.import(), action: 'Import a hall' },
-  { title: 'Set your prices', text: 'Choose seats or whole rows to price them, and take broken ones off sale.', href: paths.cinemaHall('stadium'), action: 'Price a hall' },
+  { title: 'Set your prices', text: 'Choose seats or whole rows to price them, and take broken ones off sale.', href: paths.cinemaHalls(), action: 'Price a hall' },
+  { title: 'Put films in it', text: 'Add a showing and it’s on sale at once. You’re told if two films would overlap, or leave no time to clean.' },
   { title: 'Put it on your website', text: 'One component goes on the seat page you already have.' },
-  { title: 'Run the day', text: 'Watch the halls fill from this page. Move someone, refund them or keep seats back in a few clicks.' },
+  { title: 'Run the day', text: 'Watch the halls fill from this page. Move someone, refund them, change a start or keep seats back in a few clicks.' },
 ];
 
 /** From nothing to selling, in the order a cinema would do it. */

@@ -10,7 +10,8 @@ export const paths = {
   import: () => '/import',
   importSample: () => '/import?sample=dxf',
   importHall: (hallId: string) => `/import?hall=${encodeURIComponent(hallId)}`,
-  cinema: () => '/cinema',
+  /** The staff's day; with a hall, ready to put a film in it. */
+  cinema: (addTo?: string) => `/cinema${addTo ? `?add=${encodeURIComponent(addTo)}` : ''}`,
   /** One showing for the staff, with a booking open. */
   cinemaShowing: (showtimeId: string, reference?: string) =>
     `/cinema/showings/${encodeURIComponent(showtimeId)}${reference ? `?booking=${encodeURIComponent(reference)}` : ''}`,

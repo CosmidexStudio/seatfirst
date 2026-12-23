@@ -70,16 +70,20 @@ npm test           # Vitest unit tests, both packages
     a warm black house, red seats, white words, and gold for what you press and the seats you chose.
     Big Shoulders, film-poster lettering, for anything said large, and Instrument Sans for the rest.
     `styles/index.css` has the `.title`, `.heading`, `.btn` and `.frame` styles. `brand.ts` holds the gold for the picker's `accentColor`.
-  - `data/halls.ts` — the three sample halls.
+  - `data/halls.ts` — the three sample halls. `data/cinemaHalls.ts` — every hall that can play films: those three and
+    the ones imported in this browser, which start empty at the prices of their plan. `data/savedHalls.ts` keeps the
+    imported ones in localStorage.
   - `data/movies.ts`, `data/showtimes.ts` — the invented films, and the program: each hall plays one film after
-    another all day, with time between them to clean.
+    another all day, with time between them to clean. `data/schedule.ts` — what the staff made of that program:
+    showings added, started at another time (the id stays, so tickets and links do too) or cancelled, and whether two
+    films would overlap.
   - `data/sales.ts` — the made-up bookings, with names, that fill every showing (always the same for a showing), and
     how often each seat sold over the last 14 days. `data/showing.ts` — one showing as it stands: those bookings,
     tickets bought in this browser, and what the cinema has changed. Every page asks it, on both sides.
   - `state/booking.ts` — the selection and its 10-minute hold, in sessionStorage, and tickets, in localStorage for a month.
-  - `state/cinema.ts` — what the cinema's staff have set (prices, seats off sale, moved and refunded bookings), in
-    localStorage. Changes and tickets show in other open windows at once.
-  - `cinema/` — the cinema's side: the day's program (`ProgramPage.tsx`), one showing and its bookings
+  - `state/cinema.ts` — what the cinema's staff have set (prices, seats off sale, moved and refunded bookings, the
+    schedule), in localStorage, and the hooks pages use to read halls, showings and what is still on sale. Changes and tickets show in other open windows at once.
+  - `cinema/` — the cinema's side: the day's program (`ProgramPage.tsx`, with `AddShowing.tsx`), one showing and its bookings
     (`ShowingPage.tsx`), and a hall's prices and what sells (`HallsPage.tsx`, `HallSetupPage.tsx`). `StaffPlan.tsx` is
     their seat plan (click, drag a box, or keyboard), and `attention.ts` decides what is worth a look.
   - `home/` — most of the home page is one tour of a real hall: `HallStage.tsx` runs it, with its stops and words in
@@ -97,7 +101,7 @@ npm test           # Vitest unit tests, both packages
     them; `still` in `data/movies.ts` places the title), and `media/halls/` pictures of the three halls taken in
     the picker: retake those if a hall changes.
   - `import/` — the hall importer page: sources, the plan editor (`PlanEditor.tsx`), draft edits with
-    undo (`editDraft.ts`); `state/savedHalls.ts` keeps imported halls in localStorage.
+    undo (`editDraft.ts`).
 
 ## Materials and lighting
 
@@ -258,20 +262,20 @@ browser's WebXR.
 
 ## Demo site
 
-The home, demo, film and checkout pages are built ahead of time. The seats, ticket, import and saved-hall pages
+The home, demo, film and checkout pages are built ahead of time. The seats, ticket, import, saved-hall and most cinema pages
 are drawn when asked for, so hosting needs a Node server or a host that runs Next.js.
 
 | Route | Page |
 | --- | --- |
 | `/` | The product page: an interactive view from a seat, how it works, the live picker, the importer and how to embed it |
 | `/demo` | Lumen Picture House, the demo cinema: put a film on the hall's screen, today's times, and the three halls |
-| `/movies/<id>` | The film, and its showings by day across the three halls, each with a plan of its free seats |
-| `/seats/<showtime id>` | The seat picker for that showing (`?seat=` opens a seat view) |
+| `/movies/<id>` | The film, and its showings by day across the halls, each with a plan of its free seats |
+| `/seats/<showtime id>` | The seat picker for that showing (`?seat=` opens a seat view); once the film has started, to look around only |
 | `/checkout` | Your seats lit on the hall's plan, prices, the hold countdown and a mock **Pay** button |
 | `/tickets/<reference>` | The ticket: your seats on the plan, a code placeholder and **Share your seat view** |
-| `/cinema` | For cinemas: every hall's day with its seats filling up, what needs the staff, finding a booking, and how a cinema gets started |
-| `/cinema/showings/<showtime>` | Who sits where: move or refund a booking, keep seats back (`?booking=` opens one) |
-| `/cinema/halls`, `/cinema/halls/<hall>` | Prices, seats off sale, and which rows sell (`?view=sales`) |
+| `/cinema` | For cinemas: every hall's day with its seats filling up, what needs the staff, adding a showing (`?add=<hall>`), finding a booking, and how a cinema gets started |
+| `/cinema/showings/<showtime>` | Who sits where: move or refund a booking, keep seats back, change the start or cancel (`?booking=` opens one) |
+| `/cinema/halls`, `/cinema/halls/<hall>` | Prices, seats off sale, and which rows sell (`?view=sales`), for the sample halls and imported ones |
 | `/import` | Import a hall from a CAD floor plan or a seat plan, and edit it (`?hall=` opens a saved one) |
 | `/halls/<id>` | A hall imported and saved in this browser, in the seat picker |
 

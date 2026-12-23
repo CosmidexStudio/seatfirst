@@ -7,7 +7,7 @@ import { BackIcon } from '../components/icons';
 import { Picker } from '../components/Picker';
 import { useHydrated, usePageTitle } from '../hooks';
 import { paths } from '../paths';
-import { savedHalls } from '../state/savedHalls';
+import { savedHalls } from '../data/savedHalls';
 import { NotFoundPage } from './NotFoundPage';
 
 /** An imported hall, saved on this device, in the seat picker. */

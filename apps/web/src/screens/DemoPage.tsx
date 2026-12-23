@@ -1,10 +1,10 @@
 import { NowShowing } from '../components/NowShowing';
 import { PageShell } from '../components/SiteHeader';
-import { TodaysSeatsLink } from '../components/TodaysSeatsLink';
-import { hallsByKey, type HallKey } from '../data/showtimes';
+import { NextSeatsLink } from '../components/NextSeatsLink';
+import { SAMPLE_KEYS, hallsByKey, type SampleKey } from '../data/cinemaHalls';
 import { sampleHalls } from '../data/halls';
 
-const HALLS: Record<HallKey, string> = {
+const HALLS: Record<SampleKey, string> = {
   stadium: 'Steep rows, so nobody sits behind a tall hat. It’s the one at the top of this page.',
   recliners: 'Leather recliners with room to lie back, couches along the last row, and a screen that curves around you.',
   grand: 'The biggest screen in the house. Two pillars hold up the roof, and the seats behind them say so.',
@@ -27,11 +27,11 @@ export function DemoPage() {
           </p>
         </div>
         <ul className="mt-14 grid gap-x-5 gap-y-14 md:mt-20 md:grid-cols-2">
-          {(Object.keys(hallsByKey) as HallKey[]).map((key, i) => {
+          {SAMPLE_KEYS.map((key, i) => {
             const { name, screen } = hallsByKey[key];
             return (
               <li key={key} className={i === 2 ? 'md:order-first md:col-span-2' : ''}>
-                <TodaysSeatsLink hallKey={key} className="group block rounded-xl">
+                <NextSeatsLink hallKey={key} className="group block rounded-xl">
                   <div className={`overflow-hidden rounded-xl ${i === 2 ? 'aspect-[16/10] md:aspect-[1.9]' : 'aspect-[16/10]'}`}>
                     <img
                       src={`/media/halls/${key}.jpg`}
@@ -49,7 +49,7 @@ export function DemoPage() {
                   </div>
                   <p className="mt-1.5 max-w-[60ch] leading-relaxed text-usher">{HALLS[key]}</p>
                   <span className="mt-3 inline-block font-medium text-gold group-hover:text-gold-light">Look inside</span>
-                </TodaysSeatsLink>
+                </NextSeatsLink>
               </li>
             );
           })}
