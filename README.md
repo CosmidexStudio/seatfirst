@@ -93,20 +93,25 @@ npm test           # Vitest unit tests, both packages
 
 ## Materials and lighting
 
-Everything is generated in code; there are no model or texture files.
+The shapes are generated in code, for any hall; there are no model files. The materials use eight small photographs
+of real cloth, carpet and leather (`scene/photos/`, 400 KB, CC0). If they can't be loaded, drawn ones stand in.
 
-- **Seats** are built from padded, subdivided blocks whose faces dome out like stuffed upholstery.
-  Standard seats have a split lumbar and upper back that curve around you, side standards with
-  armrests and cup holders, and an upholstered back. Recliners have channel-stitched backs, a
-  headrest pillow, wide padded arms and a stowed footrest. Couches sit on short metal feet. The
-  shapes stay clear of the eye positions the seat score uses (a test checks this).
-- **Surfaces** are drawn once on canvases from tileable noise: velour with a soft sheen, pebbled
-  leather, a patterned carpet pile, fabric wall panels with beveled seams, ceiling tiles,
-  plaster, speaker grilles and exit doors. Each has a normal map, and colors come from the
-  palette, so the seat status colors still tint the upholstery.
-- **Light**: aluminium step edges and recessed downlights, velvet drapes, a soft contact shadow
-  under every seat, and soft reflections taken from the hall's own light sources (the screen and
-  the sconce-lit walls). All of it dims with the house lights.
+- **Seats** (`scene/seatModels.ts`, `scene/padding.ts`) are built from padded, rounded blocks with soft shading
+  in the seams. Standard seats have a molded shell, a back between side bolsters, a headrest, piping, side
+  standards and cup holders. Recliners have channel-stitched backs, a headrest pillow, wide padded arms and a
+  stowed footrest. Couches sit on short metal feet. Bigger halls use fewer triangles per seat. The shapes stay
+  clear of the eye positions the seat score uses (a test checks this).
+- **The room** (`scene/fittings.ts`): fabric wall panels with gaps between them, tube lamps, doors with frames
+  and push bars, speaker cabinets, and felt rafts with downlights under a dark ceiling. What stands off a wall
+  hides when the camera is outside it, so you can look in.
+- **Surfaces** (`scene/photos.ts`, `scene/surfaces.ts`): the photographs give brightness and relief only. Colors
+  come from the palette, so seat status colors still tint the upholstery, and the carpet's pattern is drawn.
+- **Light**: the ceiling lamps are one light and the screen is two (`scene/lamps.ts`), with shadows drawn once and
+  kept. Wall lamps and pools on the floor are worked out into small light maps (`scene/lightmaps.ts`). Bounced
+  light (`scene/HallLight.ts`) is measured in a plain copy of the hall when it opens, which takes about a third of
+  a second on a mid-range graphics card, then blended as the house lights and the picture change. Anything on
+  the screen lights the room through `sceneLight(scene).source(name)`. All of it dims with the house lights.
+- **Weak devices** (`scene/quality.ts`) get simpler seats and an even fill in place of shadows and bounced light.
 - **Post-processing** (ambient occlusion, then bloom) loads as its own chunk after the hall shows.
   Low-end devices skip it and use simpler seat models.
 
@@ -166,8 +171,8 @@ Before the show the screen shows `screenTitle` (the demo passes the film's title
 name), shrunk to fit if it is long.
 
 With `trailerSrc` set, the seat view gets **Start show**: the house lights fade out over 4 s (at once
-with reduced motion), then the trailer plays on the screen. Wall lights go out, exit signs and the
-projector haze drop to a faint glow, and only the step lights stay as they are.
+with reduced motion), then the trailer plays on the screen. Wall lights go out, exit signs drop
+to a faint glow, and only the step lights stay as they are.
 
 - **Picture**: a video texture on the screen mesh (flat or curved), letterboxed to the video's own
   aspect. Self-lit and slightly over 1.0, so bloom catches its highlights.
@@ -186,6 +191,8 @@ WebGL or the color sampling read it.
 
 The demo uses the official *Sintel* trailer (© Blender Foundation, durian.blender.org, CC BY 3.0),
 in `apps/web/public/media/trailer.mp4`, credited in the footer.
+
+The hall's material photographs are cut down from [Poly Haven](https://polyhaven.com) scans (CC0).
 
 ## Compare two seats
 
