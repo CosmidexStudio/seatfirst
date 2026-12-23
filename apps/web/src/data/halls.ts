@@ -16,6 +16,7 @@ export const stadiumHallParams: HallParams = {
   firstRowZ: 5.4,
   riserStep: 0.38,
   flatRows: 1,
+  entrance: 'front-left',
   rowCurveRadius: 24,
   accessible: [
     { row: 0, seat: 1, companion: 'right' },
@@ -40,6 +41,7 @@ export const premiumHallParams: HallParams = {
   firstRowZ: 6.6,
   riserStep: 0.45,
   flatRows: 1,
+  entrance: 'front-right',
   rowCurveRadius: 16,
   rowTypes: [
     { from: 0, to: 5, type: 'recliner' },
@@ -68,6 +70,7 @@ export const grandHallParams: HallParams = {
   firstRowZ: 6.8,
   riserStep: 0.3,
   flatRows: 1,
+  entrance: 'F-left',
   crossAisle: { beforeRow: 5, width: 1.4, extraStep: 0.35, railingHeight: 0.95 },
   pillars: [
     { x: -3.6, row: 9 },

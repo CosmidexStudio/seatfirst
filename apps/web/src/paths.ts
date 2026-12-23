@@ -7,6 +7,8 @@ export const paths = {
     `/seats/${encodeURIComponent(showtimeId)}${seat ? `?seat=${encodeURIComponent(seat)}` : ''}`,
   checkout: () => '/checkout',
   ticket: (reference: string) => `/tickets/${encodeURIComponent(reference)}`,
+  /** The way from the hall's door to the seats on a ticket. */
+  findSeat: (reference: string) => `/tickets/${encodeURIComponent(reference)}/seat`,
   import: () => '/import',
   importSample: () => '/import?sample=dxf',
   /** A made-up hall, with every step pointed out. */

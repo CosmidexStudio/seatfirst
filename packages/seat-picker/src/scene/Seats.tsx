@@ -296,7 +296,7 @@ function Marker({ seat, suggested, color }: { seat: Seat; suggested: boolean; co
   const baseY = seat.position[1] + SEAT_TOP[seat.type];
   const phase = useMemo(() => (seat.number * 0.7) % (Math.PI * 2), [seat.number]);
   const time = useRef(0);
-  useFrame((_, delta) => {
+  useFrame(({ camera }, delta) => {
     const mesh = ref.current;
     if (!mesh) return;
     // Its own clock: the hall's starts over each time the hall wakes from rest.
@@ -304,7 +304,9 @@ function Marker({ seat, suggested, color }: { seat: Seat; suggested: boolean; co
     const t = time.current;
     mesh.position.y = baseY + Math.sin(t * 2.2 + phase) * 0.05;
     mesh.rotation.y = t * 1.4 + phase;
-    mesh.scale.setScalar(suggested ? 1 + Math.sin(t * 5) * 0.18 : 1);
+    // It points a seat out from afar. Up close, on foot, the seat speaks for itself.
+    const near = THREE.MathUtils.smoothstep(camera.position.distanceTo(mesh.position), 1.3, 3.2);
+    mesh.scale.setScalar(near * (suggested ? 1 + Math.sin(t * 5) * 0.18 : 1));
   });
   return (
     <mesh ref={ref} position={[seat.position[0], baseY, seat.position[2]]}>

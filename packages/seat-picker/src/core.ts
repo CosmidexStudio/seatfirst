@@ -44,3 +44,6 @@ export { stopPresence } from './tour/tourMath';
 export type { TourStop } from './tour/tourMath';
 export { screenFrame, screenSeat } from './tour/frame';
 export type { ScreenFrame } from './tour/frame';
+// Finding your seat: the way there from a door, on foot.
+export { hallDoors, seatGroups, wayTo } from './way/way';
+export type { AisleName, Door, Turn, Way, WayLeg, WayOptions } from './way/way';

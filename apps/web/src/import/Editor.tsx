@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { buildHallFromDraft, crowdedRows, draftScreen, fixNumbers, spaceDraft, type DraftSettings, type Hall, type HallDraft, type PlanIssue } from '@seatfirst/seat-picker/core';
+import { buildHallFromDraft, crowdedRows, draftScreen, fixNumbers, hallDoors, spaceDraft, type DraftSettings, type Hall, type HallDraft, type PlanIssue } from '@seatfirst/seat-picker/core';
 import { BackIcon } from '../components/icons';
 import { Logo } from '../components/Logo';
 import { Picker } from '../components/Picker';
@@ -129,6 +129,7 @@ export function Editor({ initial, onClose, onPractice }: { initial: Workspace; o
   const preview = useDebounced(shown, 450);
 
   const screen = useMemo(() => (draft.seats.length ? draftScreen(draft, settings) : null), [draft, settings]);
+  const doors = useMemo(() => (shown ? hallDoors(shown) : []), [shown]);
   const auto = useMemo(() => {
     const hall = shown;
     const firstRow = hall ? Math.min(...hall.seats.map((s) => s.position[2])) : 0;
@@ -395,7 +396,7 @@ export function Editor({ initial, onClose, onPractice }: { initial: Workspace; o
               </>
             )}
 
-            {step === 2 && <RoomPanel settings={settings} onChange={changeSettings} auto={auto} />}
+            {step === 2 && <RoomPanel settings={settings} onChange={changeSettings} auto={auto} doors={doors} />}
 
             {step === 3 && (
               <>

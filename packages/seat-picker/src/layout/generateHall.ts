@@ -14,6 +14,7 @@ import type {
 } from '../types';
 import { SEAT_DIMENSIONS, floorYAt } from './geometry';
 import { createRng } from './random';
+import { withEntrance } from '../way/way';
 
 /** Seat types a whole row can be made of. Wheelchair and companion places are added with `accessible`. */
 export type RowSeatType = 'standard' | 'recliner' | 'couch';
@@ -106,6 +107,8 @@ export interface HallParams {
   roomHeight?: number;
   /** Walkway behind the last row. Default 1.2. */
   rearWalkway?: number;
+  /** The door people come in by, as `hallDoors` names it: "front-left", "back-right", "F-left". */
+  entrance?: string;
   prices: PriceSpec;
 }
 
@@ -406,7 +409,7 @@ export function generateHall(params: HallParams): Hall {
     seatingFrontZ: params.firstRowZ,
   });
 
-  return {
+  const hall: Hall = {
     id: params.id,
     name: params.name,
     theaterName: params.theaterName,
@@ -419,6 +422,7 @@ export function generateHall(params: HallParams): Hall {
     aisles,
     seats,
   };
+  return withEntrance(hall, params.entrance);
 }
 
 /**

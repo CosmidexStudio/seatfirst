@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { createRng, hashString } from '@seatfirst/seat-picker/core';
 import { CheckIcon, ShareIcon } from '../components/icons';
@@ -55,6 +56,9 @@ export function ConfirmationPage({ reference }: { reference: string }) {
         {retimed && `The film now starts at ${formatTime(showtime.time)}. `}
         {!moved && 'Show the code at the door. '}
         Your {seats.length === 1 ? 'seat is' : 'seats are'} lit on the plan.</p>
+      <Link href={paths.findSeat(booking.reference)} className="btn btn-primary btn-lg mt-6">
+        Find my {seats.length === 1 ? 'seat' : 'seats'}
+      </Link>
 
       <article aria-label={`Ticket ${booking.reference}`} className="mt-8 grid overflow-hidden rounded-2xl md:mt-12 lg:grid-cols-[1fr_25rem]">
         <YourSeats showtime={showtime} seats={seats} className="rounded-none max-lg:order-last" />

@@ -1,8 +1,9 @@
 import { useId, type ReactNode } from 'react';
-import { fixNumbers, type DraftSettings, type HallDraft, type PlanIssue, type ScreenSide, type SeatStatus, type SeatType } from '@seatfirst/seat-picker/core';
+import { fixNumbers, type Door, type DraftSettings, type HallDraft, type PlanIssue, type ScreenSide, type SeatStatus, type SeatType } from '@seatfirst/seat-picker/core';
 import type { PlanTool } from './PlanEditor';
 import { DXF_UNITS, type ImportSource } from './importSource';
 import { SEAT_TYPES } from './seatTypes';
+import { doorName } from '../way/words';
 
 /* ------------------------------------------------------------------ parts */
 
@@ -554,10 +555,13 @@ interface RoomPanelProps {
   onChange: (next: DraftSettings) => void;
   /** The values the builder works out, shown in empty fields. */
   auto: { screenWidth: number; screenDistance: number; roomWidth: number; roomDepth: number; speakers: '5.1' | '7.1' };
+  /** The hall's doors as it is now built. */
+  doors: readonly Door[];
 }
 
-export function RoomPanel({ settings: s, onChange, auto }: RoomPanelProps) {
+export function RoomPanel({ settings: s, onChange, auto, doors }: RoomPanelProps) {
   const set = (patch: Partial<DraftSettings>) => onChange({ ...s, ...patch });
+  const entranceId = useId();
   return (
     <>
       <Section title="Floor">
@@ -573,6 +577,22 @@ export function RoomPanel({ settings: s, onChange, auto }: RoomPanelProps) {
           <Check label="The screen is curved" checked={s.curvedScreen === true} onChange={(curvedScreen) => set({ curvedScreen })} />
         </div>
       </Section>
+      {doors.length > 0 && (
+        <Section title="Doors">
+          <label htmlFor={entranceId} className="mb-1 block text-sm text-screen">
+            Where do people come in?
+          </label>
+          <select id={entranceId} className={inputClass} value={doors.some((d) => d.id === s.entrance) ? s.entrance : ''} onChange={(e) => set({ entrance: e.target.value || undefined })}>
+            <option value="">Not sure</option>
+            {doors.map((d) => (
+              <option key={d.id} value={d.id}>
+                {doorName(d)}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-xs leading-relaxed text-usher">As you face the screen. “Find my seat” on people’s tickets shows the way from this door. If you’re not sure, it asks them.</p>
+        </Section>
+      )}
       <Section title="Sound">
         <p className="mb-2.5 text-xs leading-relaxed text-usher">
           With 5.1 the sides and the back play the same sound. With 7.1 they play their own, so sound can move around you.

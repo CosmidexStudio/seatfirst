@@ -82,6 +82,8 @@ export interface Exit {
   /** Center of the door opening at its floor level, on the wall. */
   position: Vec3;
   label: string;
+  /** People come in here. Left out where the cinema hasn’t said. */
+  entrance?: boolean;
 }
 
 export interface Aisle {

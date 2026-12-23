@@ -1,4 +1,4 @@
-import { SEAT_DIMENSIONS, screenZAt, type Hall, type Seat } from '@seatfirst/seat-picker/core';
+import { SEAT_DIMENSIONS, screenZAt, type Hall, type Seat, type Vec3 } from '@seatfirst/seat-picker/core';
 
 const GAP = 0.08;
 const n = (v: number) => v.toFixed(2);
@@ -28,9 +28,9 @@ function screenLine(hall: Hall): string {
 /**
  * A hall from above, the screen at the top: free seats red, taken ones dark and
  * `yours` lit. With `sales`, the other way round, for the cinema: sold seats are lit. Without `screen` only the
- * seats are drawn. Decorative: whatever it shows is also in words beside it.
+ * seats are drawn. `way` draws the way to them on the floor. Decorative: whatever it shows is also in words beside it.
  */
-export function SeatPlan({ hall, yours = [], sales = false, screen = true, className = '' }: { hall: Hall; yours?: readonly string[]; sales?: boolean; screen?: boolean; className?: string }) {
+export function SeatPlan({ hall, yours = [], sales = false, screen = true, way, className = '' }: { hall: Hall; yours?: readonly string[]; sales?: boolean; screen?: boolean; way?: readonly Vec3[]; className?: string }) {
   const mine = new Set(yours);
   const lit = hall.seats.filter((s) => mine.has(s.id));
   const rest = hall.seats.filter((s) => !mine.has(s.id));
@@ -39,11 +39,13 @@ export function SeatPlan({ hall, yours = [], sales = false, screen = true, class
   const isTaken = (s: Seat) => (sales ? s.status === 'booked' : s.status !== 'available');
   const xs = hall.seats.map((s) => Math.abs(s.position[0]));
   const zs = hall.seats.map((s) => s.position[2]);
-  const half = Math.max(screen ? hall.screen.width / 2 : 0, ...xs) + 0.9;
+  const half = Math.max(screen ? hall.screen.width / 2 : 0, ...xs, ...(way ?? []).map((p) => Math.abs(p[0]))) + 0.9;
   // The empty floor before the first row is long: leave most of it out by moving the screen closer.
   const skip = Math.max(0, Math.min(...zs) - hall.screen.z - 3.2);
   const top = screen ? hall.screen.z - 0.5 : Math.min(...zs) - skip - 1;
-  const bottom = Math.max(...zs) - skip + 1;
+  const bottom = Math.max(...zs, ...(way ?? []).map((p) => p[2])) - skip + 1;
+  // On the shortened floor, the way across it starts just behind the screen's line.
+  const walked = way?.map(([x, , z]) => `${n(x)} ${n(Math.max(z, Math.min(Math.min(...zs) - 0.8, hall.screen.z + skip + 0.8)))}`);
 
   return (
     <svg viewBox={`${n(-half)} ${n(top)} ${n(half * 2)} ${n(bottom - top)}`} className={className} aria-hidden="true">
@@ -51,6 +53,7 @@ export function SeatPlan({ hall, yours = [], sales = false, screen = true, class
       <g transform={`translate(0 ${n(-skip)})`} strokeWidth="0.12" strokeLinejoin="round">
         <path d={outline(rest.filter(isTaken))} className={taken} />
         <path d={outline(rest.filter((s) => !isTaken(s)))} className={free} />
+        {walked && <path d={`M${walked.join('L')}`} fill="none" className="stroke-gold" strokeWidth="0.16" strokeLinecap="round" strokeDasharray="0.02 0.42" />}
         {lit.length > 0 && (
           <>
             <path d={outline(lit, 0.35)} className="fill-gold opacity-45 blur-[0.35px]" />

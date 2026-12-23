@@ -2,6 +2,7 @@ import type { Aisle, Exit, Hall, Obstruction, Riser, Screen, ScreenFormat, Seat,
 import { assignStatuses, layoutSpeakers, round, rowLabel, type SpeakerLayout } from './generateHall';
 import { SEAT_DIMENSIONS } from './geometry';
 import { createRng, hashString } from './random';
+import { hallDoors, withEntrance } from '../way/way';
 
 /*
  * A hall draft: the seats of a hall as a floor plan shows them (positions in
@@ -73,6 +74,8 @@ export interface DraftSettings {
   /** Room size; default just big enough for the seats, side aisles and screen. */
   roomWidth?: number;
   roomDepth?: number;
+  /** The door people come in by, as `hallDoors` names it. Missing: not said. */
+  entrance?: string;
 }
 
 const SEAT_CLEARANCE = 0.08;
@@ -386,7 +389,7 @@ export function buildHallFromDraft(draft: HallDraft, settings: DraftSettings): H
     seatingFrontZ: risers[0]!.z,
   });
 
-  return {
+  const hall: Hall = {
     id: settings.id,
     name: settings.name,
     theaterName: settings.theaterName ?? '',
@@ -399,6 +402,7 @@ export function buildHallFromDraft(draft: HallDraft, settings: DraftSettings): H
     aisles,
     seats,
   };
+  return withEntrance(hall, settings.entrance);
 }
 
 /** Stretches of a row with seats side by side (gaps up to 0.3 m), as [left, right] edges. */
@@ -482,6 +486,8 @@ export function draftFromHall(hall: Hall): { draft: HallDraft; settings: DraftSe
     roomWidth: hall.room.width,
     roomDepth: hall.room.depth,
   };
+  const entrance = hallDoors(hall).find((d) => d.entrance)?.id;
+  if (entrance) settings.entrance = entrance;
   return { draft: { seats, pillars, walkwaysBefore, screen: { z: hall.screen.z, width: hall.screen.width } }, settings };
 }
 
