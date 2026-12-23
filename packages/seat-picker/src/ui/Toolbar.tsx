@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { findBestSeats } from '../selection/bestSeats';
 import { useHallData, usePicker, usePickerStore } from '../state/context';
+import { withFocus } from './focus';
 import { CubeIcon, GroupIcon, MapIcon, MinusIcon, PlusIcon, ResetIcon } from './icons';
 
 /** Top-right controls: 3D or map, "seats together", and the way back once the camera has moved. */
 export function Toolbar({ canReset, onReset }: { canReset: boolean; onReset: () => void }) {
   const store = usePickerStore();
   const view = usePicker((s) => s.view);
+  const can3d = usePicker((s) => s.can3d);
 
   return (
     <div className="sf-toolbar" role="toolbar" aria-label="Seat view options">
@@ -16,16 +18,18 @@ export function Toolbar({ canReset, onReset }: { canReset: boolean; onReset: () 
           <span className="sf-label">Reset view</span>
         </button>
       )}
-      <div className="sf-panel sf-segmented" role="group" aria-label="View">
-        <button type="button" aria-pressed={view === '3d'} onClick={() => store.getState().setView('3d')}>
-          <CubeIcon />
-          3D
-        </button>
-        <button type="button" aria-pressed={view === 'map'} onClick={() => store.getState().setView('map')}>
-          <MapIcon />
-          Map
-        </button>
-      </div>
+      {can3d && (
+        <div className="sf-panel sf-segmented" role="group" aria-label="View">
+          <button type="button" aria-pressed={view === '3d'} onClick={() => store.getState().setView('3d')}>
+            <CubeIcon />
+            3D
+          </button>
+          <button type="button" aria-pressed={view === 'map'} onClick={() => store.getState().setView('map')}>
+            <MapIcon />
+            Map
+          </button>
+        </div>
+      )}
       <SeatsTogether />
     </div>
   );
@@ -41,13 +45,16 @@ function SeatsTogether() {
   const [count, setCount] = useState(2);
   const panelId = useId();
   const root = useRef<HTMLDivElement>(null);
+  const toggle = useRef<HTMLButtonElement>(null);
   const size = Math.min(Math.max(1, count), max);
 
   // Close on Escape or a click elsewhere.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key !== 'Escape') return;
+      if (root.current?.contains(document.activeElement)) toggle.current?.focus();
+      setOpen(false);
     };
     const onPointer = (e: PointerEvent) => {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false);
@@ -87,8 +94,9 @@ function SeatsTogether() {
   return (
     <div className="sf-together" ref={root}>
       <button
+        ref={toggle}
         type="button"
-        className="sf-panel sf-button"
+        className="sf-panel sf-button sf-together-button"
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => {
@@ -97,7 +105,7 @@ function SeatsTogether() {
         }}
       >
         <GroupIcon />
-        <span className="sf-label">Seats together</span>
+        Seats together
       </button>
       {open && (
         <div id={panelId} className="sf-panel sf-popover" role="group" aria-label="Find seats together">
@@ -113,7 +121,7 @@ function SeatsTogether() {
               <PlusIcon />
             </button>
           </div>
-          <button type="button" className="sf-primary" onClick={find}>
+          <button type="button" className="sf-primary" onClick={(e) => withFocus(e, find, '.sf-suggestion .sf-primary', '.sf-together-button')}>
             Find seats
           </button>
         </div>

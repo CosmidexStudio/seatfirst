@@ -40,7 +40,7 @@ export function SeatMap({ coarse }: { coarse: boolean }) {
   }, []);
 
   const { width: W, depth: D } = hall.room;
-  const minScale = coarse ? 40 : 22; // px per meter: keeps seats big enough to hit
+  const minScale = coarse ? 52 : 22; // px per meter: keeps seats big enough to hit
   const fit = Math.min(room.w / W, room.h / D);
   const scale = Math.max(minScale, Number.isFinite(fit) ? fit : minScale);
 
@@ -108,7 +108,17 @@ export function SeatMap({ coarse }: { coarse: boolean }) {
         aria-label={`Seat map of ${hall.name}. The screen is at the top. Use arrow keys to move between seats and Enter to select.`}
         onKeyDown={onKeyDown}
       >
-        <MapPlan hall={hall} rows={rows} exitColor={palette.exitSign} />
+        {/* Scrolled sideways, the row letters stay at the edge. */}
+        {coarse && (
+          <div className="sf-map-letters" aria-hidden="true">
+            {rows.map((row) => (
+              <span key={row.label} style={{ top: row.seats[0]!.position[2] * scale }}>
+                {row.label}
+              </span>
+            ))}
+          </div>
+        )}
+        <MapPlan hall={hall} rows={rows} exitColor={palette.exitSign} letters={!coarse} />
         {hall.seats.map((seat) => {
           const isSelected = selectedSet.has(seat.id);
           const free = seat.status === 'available';
@@ -176,7 +186,17 @@ function SeatGlyph({ seat, selected }: { seat: Seat; selected: boolean }) {
 }
 
 /** Walls, screen, riser steps, pillars, railings, exits and row letters, drawn in meters. */
-function MapPlan({ hall, rows, exitColor }: { hall: Hall; rows: ReturnType<typeof useHallData>['rows']; exitColor: string }) {
+function MapPlan({
+  hall,
+  rows,
+  exitColor,
+  letters,
+}: {
+  hall: Hall;
+  rows: ReturnType<typeof useHallData>['rows'];
+  exitColor: string;
+  letters: boolean;
+}) {
   const { width: W, depth: D } = hall.room;
   const { screen } = hall;
 
@@ -219,7 +239,7 @@ function MapPlan({ hall, rows, exitColor }: { hall: Hall; rows: ReturnType<typeo
           </text>
         );
       })}
-      {rows.map((row) => {
+      {letters && rows.map((row) => {
         const first = row.seats[0]!;
         const last = row.seats[row.seats.length - 1]!;
         return (

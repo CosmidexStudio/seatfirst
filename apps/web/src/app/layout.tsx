@@ -12,12 +12,15 @@ export const metadata: Metadata = {
   icons: { icon: { url: '/favicon.svg', type: 'image/svg+xml' } },
 };
 
-export const viewport: Viewport = { themeColor: '#070505', viewportFit: 'cover' };
+export const viewport: Viewport = { themeColor: '#070505' };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en">
       <body>
+        <a href="#main" className="btn btn-primary fixed top-3 left-3 z-50 not-focus:sr-only">
+          Skip to the page
+        </a>
         {children}
         <PageChange />
       </body>

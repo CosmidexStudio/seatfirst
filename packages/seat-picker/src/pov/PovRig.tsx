@@ -127,7 +127,7 @@ export function PovRig({ reducedMotion }: { reducedMotion: boolean }) {
     lookQuaternion(seatYaw, look.current, target);
     const f = flight.current;
     if (f) {
-      f.t = Math.min(1, f.t + delta / f.duration);
+      f.t = Math.min(1, f.t + Math.min(delta, 0.05) / f.duration);
       const k = easeInOutCubic(f.t);
       // Quadratic Bezier from -> via -> eye.
       const a = (1 - k) * (1 - k);

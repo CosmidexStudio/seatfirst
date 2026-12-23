@@ -26,6 +26,8 @@ export interface PickerState {
   /** Seat with keyboard focus (or last tapped on touch screens). */
   focused: string | null;
   view: PickerView;
+  /** This device can draw the hall. Without it the map does everything but the seat view. */
+  can3d: boolean;
   /** A "best seats together" result waiting for the user to accept or dismiss. */
   suggestion: Suggestion | null;
   /** When the current hold runs out (ms since epoch), or null with nothing selected. */
@@ -58,6 +60,8 @@ export interface PickerActions {
   setHovered(id: string | null): void;
   setFocused(id: string | null): void;
   setView(view: PickerView): void;
+  /** The hall can't be drawn (any more): carry on with the map, keeping the seats picked. */
+  leave3d(): void;
   suggest(suggestion: Suggestion | null): void;
   acceptSuggestion(): void;
   flyTo(ids: string[]): void;
@@ -87,6 +91,7 @@ const initial = (maxSelectable: number): PickerState => ({
   hovered: null,
   focused: null,
   view: '3d',
+  can3d: true,
   suggestion: null,
   holdExpiresAt: null,
   notice: null,
@@ -163,7 +168,24 @@ export function createPickerStore(maxSelectable: number, now: () => number = Dat
       },
 
       setView(view) {
+        if (view === '3d' && !get().can3d) return;
         set({ view, hovered: null });
+      },
+
+      leave3d() {
+        if (!get().can3d) return;
+        const { pov, compare, focused } = get();
+        set({
+          can3d: false,
+          view: 'map',
+          pov: null,
+          compare: null,
+          motion: false,
+          povReturn: 'map',
+          hovered: null,
+          focused: pov ?? compare?.first ?? focused,
+        });
+        get().notify("The 3D hall can't be shown on this device. Every seat and price is on this map.");
       },
 
       suggest(suggestion) {
@@ -197,7 +219,12 @@ export function createPickerStore(maxSelectable: number, now: () => number = Dat
       },
 
       enterPov(id) {
-        const { pov, view } = get();
+        const { pov, view, can3d } = get();
+        // Point the seat out on the map instead.
+        if (!can3d) {
+          set({ focused: id });
+          return;
+        }
         set({
           pov: id,
           view: '3d',
@@ -223,6 +250,7 @@ export function createPickerStore(maxSelectable: number, now: () => number = Dat
       },
 
       startCompare(id) {
+        if (!get().can3d) return;
         const { pov, povReturn } = get();
         set({
           compare: { first: id, second: null },
@@ -255,9 +283,9 @@ export function createPickerStore(maxSelectable: number, now: () => number = Dat
       },
 
       reset(max) {
-        // Seats, hold and seat view go; the viewer's preferences stay.
-        const { view, viewerHeight } = get();
-        set({ ...initial(max), view, viewerHeight });
+        // Seats, hold and seat view go; the viewer's preferences stay, and so does word of there being no 3D.
+        const { view, viewerHeight, can3d, notice } = get();
+        set({ ...initial(max), view, viewerHeight, can3d, notice: can3d ? null : notice });
       },
     };
   });

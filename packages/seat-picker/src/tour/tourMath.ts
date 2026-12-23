@@ -104,13 +104,14 @@ export const DETAIL_STEPS = [1, 0.75, 0.55] as const;
  * slowly to look smooth. Long gaps are pauses (a hidden tab, a page still
  * loading), not slow frames, so they don't count.
  */
-export function createPaceWatch(sample = 45, slowMs = 28) {
+export function createPaceWatch(sample = 45, slowMs = 28, pauseMs = 200) {
   let frames = 0;
   let total = 0;
   return (deltaMs: number): boolean => {
-    if (deltaMs > 200) return false;
+    if (deltaMs > pauseMs) return false;
     frames++;
-    total += deltaMs;
+    // One hitch shouldn't outweigh dozens of smooth frames.
+    total += Math.min(deltaMs, 100);
     if (frames < sample) return false;
     const slow = total / frames > slowMs;
     frames = 0;

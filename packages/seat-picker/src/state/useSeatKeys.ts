@@ -69,8 +69,11 @@ export function useSeatKeys() {
     return null;
   };
 
-  /** Start from the best free seat, a useful place to land. */
+  /** Start from the seat last picked, else from the best free seat, a useful place to land. */
   function startingSeat() {
+    const last = store.getState().selected.at(-1);
+    const picked = last && rows.flatMap((r) => r.seats).find((x) => x.id === last);
+    if (picked) return picked;
     let best = rows[Math.floor(rows.length / 2)]?.seats[0] ?? null;
     let bestScore = -1;
     for (const row of rows) {

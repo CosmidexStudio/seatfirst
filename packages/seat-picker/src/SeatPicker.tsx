@@ -15,8 +15,15 @@ import {
   type CSSProperties,
   type RefObject,
 } from "react";
-import { CameraRig } from "./scene/CameraRig";
-import { isLowEnd } from "./scene/quality";
+import { CameraRig, type Covered } from "./scene/CameraRig";
+import { ContextGuard, Pace } from "./scene/Pace";
+import {
+  detailSteps,
+  isLowEnd,
+  settleDetail,
+  settledDetail,
+} from "./scene/quality";
+import { canDraw3D } from "./scene/webgl";
 import { HallScene } from "./scene/HallScene";
 import { sceneLight } from "./scene/HallLight";
 import { TooltipTracker, type TooltipPlacement } from "./scene/Seats";
@@ -34,9 +41,11 @@ import {
   usePicker,
   usePickerStore,
   useShow,
+  type HallShow,
 } from "./state/context";
 import { buildHallData } from "./state/hallData";
 import { createPickerStore } from "./state/store";
+import { useRest } from "./state/useRest";
 import { useSeatKeys } from "./state/useSeatKeys";
 import { PALETTES, readableOn, type SeatPickerTheme } from "./theme";
 import type { Hall, Seat } from "./types";
@@ -50,9 +59,10 @@ import {
   SelectionTray,
   SuggestionPanel,
 } from "./ui/Panels";
-import { ActiveSeatDetails } from "./ui/SeatDetails";
+import { ActiveSeatDetails, SeatBar } from "./ui/SeatDetails";
 import { SeatMap } from "./ui/SeatMap";
 import { Toolbar } from "./ui/Toolbar";
+import { Unless } from "./ui/Unless";
 import "./ui/seat-picker.css";
 
 // The seat view loads on first use.
@@ -144,7 +154,11 @@ export function SeatPicker({
     () => buildHallData(hall, palette, currency, screenTitle),
     [hall, palette, currency, screenTitle],
   );
-  const [store] = useState(() => createPickerStore(maxSelectable));
+  const [store] = useState(() => {
+    const created = createPickerStore(maxSelectable);
+    if (!canDraw3D()) created.getState().leave3d();
+    return created;
+  });
 
   // A new hall (or limit) starts from scratch.
   // Read when the picker mounts: later changes to these props do not reselect seats.
@@ -216,7 +230,9 @@ function PickerLayout({
   getShareUrl,
 }: LayoutProps) {
   const { palette, hall } = useHallData();
+  const store = usePickerStore();
   const view = usePicker((s) => s.view);
+  const can3d = usePicker((s) => s.can3d);
   const inPov = usePicker((s) => s.pov !== null);
   const comparing = usePicker((s) => s.compare?.second != null);
   // The show runs while sitting in one seat or comparing two.
@@ -232,6 +248,13 @@ function PickerLayout({
   const [ready, setReady] = useState(false);
   const [hintUsed, setHintUsed] = useState(false);
   const markHintUsed = useCallback(() => setHintUsed(true), []);
+  const leave3d = useCallback(() => store.getState().leave3d(), [store]);
+  // A phone that lost its graphics gets a new canvas; one that keeps losing them, the map.
+  const { canvas, onLost } = useNewCanvas(leave3d, setReady);
+  // On a phone the seat you tapped is described down by your thumb, not over its neighbors.
+  const docked = compact && coarsePointer;
+  const stack = useRef<HTMLDivElement>(null);
+  const covered = useCovered(root, stack);
   const picking = usePicker((s) => s.selected.length > 0 || s.suggestion !== null || s.compare !== null);
 
   const cssVars = {
@@ -258,21 +281,30 @@ function PickerLayout({
         data-compare={comparing}
         data-compact={compact}
       >
-        <HallView3D
-          theme={theme}
-          resetToken={resetToken}
-          coarsePointer={coarsePointer}
-          vr={vr}
-          ready={ready}
-          onReady={setReady}
-          onAway={setAway}
-        />
+        {can3d && (
+          <Unless onBroken={leave3d}>
+            <HallView3D
+              key={canvas}
+              theme={theme}
+              resetToken={resetToken}
+              docked={docked}
+              vr={vr}
+              ready={ready}
+              onReady={setReady}
+              onAway={setAway}
+              onLost={onLost}
+              covered={covered}
+            />
+          </Unless>
+        )}
         {view === "map" && (
           <>
             <SeatMap coarse={coarsePointer} />
-            <div className="sf-panel sf-map-details">
-              <ActiveSeatDetails action={coarsePointer ? "tap" : "click"} />
-            </div>
+            {!docked && (
+              <div className="sf-panel sf-map-details">
+                <ActiveSeatDetails action={coarsePointer ? "tap" : "click"} />
+              </div>
+            )}
           </>
         )}
 
@@ -319,14 +351,17 @@ function PickerLayout({
               {view === "3d" && !hintUsed && (
                 <Hint show={ready && !picking} onUsed={markHintUsed}>
                   {coarsePointer
-                    ? "Drag to turn the hall, pinch to zoom, tap a seat"
+                    ? "Tap the seats to get closer, drag to turn the hall"
                     : "Drag to turn the hall, scroll to zoom, click a seat"}
                 </Hint>
               )}
               <NoticeBanner />
               <ComparePrompt />
-              <SuggestionPanel />
-              <SelectionTray onConfirm={onConfirm} />
+              <div className="sf-stack" ref={stack}>
+                <SuggestionPanel />
+                {docked && <SeatBar />}
+                <SelectionTray onConfirm={onConfirm} />
+              </div>
               <Legend />
             </div>
           </>
@@ -340,24 +375,30 @@ function PickerLayout({
 interface HallViewProps {
   theme: SeatPickerTheme;
   resetToken: number;
-  coarsePointer: boolean;
+  /** Seat details are shown below, not beside the seat. */
+  docked: boolean;
   vr: Vr | null;
   /** The hall is on screen, and the loader can go. */
   ready: boolean;
   onReady: (ready: boolean) => void;
   onAway: (away: boolean) => void;
+  /** The browser took the graphics away. */
+  onLost: () => void;
+  covered: RefObject<Covered>;
 }
 
 function HallView3D({
   theme,
   resetToken,
-  coarsePointer,
+  docked,
   vr,
   ready,
   onReady,
   onAway,
+  onLost,
+  covered,
 }: HallViewProps) {
-  const { hall, palette, seatById, traits } = useHallData();
+  const { hall, palette, seatById, traits, formatPrice } = useHallData();
   const store = usePickerStore();
   const view = usePicker((s) => s.view);
   const focused = usePicker((s) => s.focused);
@@ -376,6 +417,18 @@ function HallView3D({
   const canvasBox = useRef<HTMLDivElement>(null);
   const keys = useSeatKeys();
   const active = view === "3d";
+  const motion = usePicker((s) => s.motion);
+  const playing = usePlaying(show);
+  const resting = useRest(!active || !ready || presenting || motion || playing);
+  // Starts at the finest this device has kept up with, and steps down when it can't.
+  const [step, setStep] = useState(settledDetail);
+  const steps = detailSteps();
+  const detail = steps[step]!;
+  const stepDown = () => {
+    const next = Math.min(step + 1, steps.length - 1);
+    settleDetail(next);
+    setStep(next);
+  };
 
   // Sitting down (from the map, a button or a key) hands keyboard focus to the
   // hall, so arrow keys move between seats and Escape stands up.
@@ -421,11 +474,7 @@ function HallView3D({
   const announcement = povSeat
     ? `Seat view from row ${povSeat.row}, seat ${povSeat.number}`
     : active && keyboard && focusedSeat
-      ? seatLabel(
-          focusedSeat,
-          focusedSelected,
-          traitsSpoken(traits.get(focusedSeat.id)!),
-        )
+      ? `${seatLabel(focusedSeat, focusedSelected)}, ${formatPrice(focusedSeat.price)}. ${traitsSpoken(traits.get(focusedSeat.id)!)}`
       : "";
   const label = comparing
     ? "Two seat views side by side. Drag to look around from both seats, Escape goes back to the hall."
@@ -452,14 +501,15 @@ function HallView3D({
         }}
         onBlur={(e) => {
           // Keep the seat focused when moving on to its "See the view" button.
-          if (tooltip.current?.contains(e.relatedTarget as Node | null)) return;
+          if ((e.relatedTarget as Element | null)?.closest(".sf-see-view"))
+            return;
           if (keyboard) store.getState().setFocused(null);
         }}
       >
         <Canvas
           shadows={lowEnd ? false : "percentage"}
-          dpr={lowEnd ? [1, 1.5] : [1, 2]}
-          frameloop={active ? "always" : "never"}
+          dpr={[1, detail.sharpness]}
+          frameloop={!active ? "never" : resting ? "demand" : "always"}
           camera={{
             fov: 42,
             near: 0.1,
@@ -480,6 +530,7 @@ function HallView3D({
             enabled={!pov && !comparing}
             enableDamping
             dampingFactor={0.08}
+            screenSpacePanning={false}
             maxPolarAngle={Math.PI / 2 - 0.05}
           />
           <CameraRig
@@ -487,6 +538,7 @@ function HallView3D({
             resetToken={resetToken}
             reducedMotion={reducedMotion}
             onAway={onAway}
+            covered={covered}
           />
           {pov && !presenting && (
             <Suspense fallback={null}>
@@ -507,20 +559,26 @@ function HallView3D({
           <TooltipTracker place={placeTooltip} />
           {/* The split view and the headset render themselves; bloom works on one whole frame. */}
           <Suspense fallback={null}>
-            {!lowEnd && !comparing && !presenting && <Effects />}
+            {detail.effects && !comparing && !presenting && (
+              <Effects key={step} />
+            )}
             {!ready && <FirstFrames onDrawn={() => onReady(true)} />}
           </Suspense>
+          {ready && !resting && !presenting && step < steps.length - 1 && (
+            <Pace key={step} onSlow={stepDown} />
+          )}
+          <ContextGuard onLost={onLost} />
         </Canvas>
       </div>
       {active && <HallLoader hall={hall} theme={theme} done={ready} />}
 
-      {active && !pov && !comparing && (
+      {active && !pov && !comparing && !docked && (
         <div
           ref={tooltip}
           className="sf-panel sf-tooltip"
           data-visible="false"
         >
-          <ActiveSeatDetails action={coarsePointer ? "tap" : "click"} />
+          <ActiveSeatDetails action="click" />
         </div>
       )}
       <p className="sf-sr-only" aria-live="polite">
@@ -538,6 +596,55 @@ function FirstFrames({ onDrawn }: { onDrawn: () => void }) {
     if (sceneLight(scene).ready && --left.current === 0) onDrawn();
   });
   return null;
+}
+
+/** Whether the film is on, or the lights are going down for it. */
+function usePlaying(show: HallShow | null): boolean {
+  return useSyncExternalStore(
+    (onChange) => show?.subscribe(onChange) ?? (() => {}),
+    () => {
+      const phase = show?.getSnapshot().phase;
+      return phase === "dimming" || phase === "playing";
+    },
+    () => false,
+  );
+}
+
+/** Canvases to try after the first, before settling for the map. */
+const SPARE_CANVASES = 2;
+
+/**
+ * Phones take the graphics away from pages when memory runs short, most often
+ * from ones in the background. A new canvas (a new key for the hall) gets
+ * them back, once someone is looking again.
+ */
+function useNewCanvas(
+  giveUp: () => void,
+  setReady: (ready: boolean) => void,
+): { canvas: number; onLost: () => void } {
+  const [canvas, setCanvas] = useState(0);
+  const [lost, setLost] = useState(false);
+  const onLost = useCallback(() => setLost(true), []);
+  useEffect(() => {
+    if (!lost) return;
+    const replace = () => {
+      if (document.visibilityState !== "visible") return;
+      setLost(false);
+      if (canvas >= SPARE_CANVASES) {
+        giveUp();
+        return;
+      }
+      setReady(false);
+      setCanvas(canvas + 1);
+    };
+    const timer = window.setTimeout(replace, 300);
+    document.addEventListener("visibilitychange", replace);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", replace);
+    };
+  }, [lost, canvas, giveUp, setReady]);
+  return { canvas, onLost };
 }
 
 /**
@@ -681,6 +788,37 @@ function useCompact(root: RefObject<HTMLElement | null>): boolean {
     return () => observer.disconnect();
   }, [root]);
   return compact;
+}
+
+/** What the panels cover of a phone's view: the bottom of it held upright, the right side held sideways. */
+function useCovered(
+  root: RefObject<HTMLElement | null>,
+  stack: RefObject<HTMLElement | null>,
+): RefObject<Covered> {
+  const covered = useRef<Covered>({ bottom: 0, right: 0 });
+  // The panels make way for the seat view.
+  const shown = usePicker((s) => s.pov === null && s.compare?.second == null);
+  useEffect(() => {
+    const box = root.current;
+    const el = stack.current;
+    if (!shown || !box || !el) return;
+    const measure = () => {
+      const upright = box.clientWidth <= 640;
+      const sideways = !upright && box.clientHeight <= 480;
+      covered.current = {
+        bottom: upright ? el.offsetHeight : 0,
+        right: sideways && el.offsetHeight > 0 ? el.offsetWidth : 0,
+      };
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    observer.observe(box);
+    return () => {
+      observer.disconnect();
+      covered.current = { bottom: 0, right: 0 };
+    };
+  }, [root, stack, shown]);
+  return covered;
 }
 
 function useMediaQuery(query: string): boolean {

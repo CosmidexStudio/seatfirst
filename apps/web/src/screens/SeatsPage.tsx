@@ -65,30 +65,20 @@ export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
     router.push(paths.checkout());
   };
 
+  // Held sideways, a phone has no height to spare: the picker's buttons go up beside the title,
+  // and what isn't about picking seats makes way.
   return (
     <div className="flex h-dvh flex-col">
       <main
         id="main"
-        className="group/stage relative min-h-0 flex-1 overflow-hidden"
+        className="group/stage relative min-h-0 flex-1 overflow-hidden [--sf-inset-top:var(--below-header)] short:[--sf-inset-top:12px]"
         // Keep the picker's own overlay clear of the header above it.
-        style={{ '--sf-inset-top': `${topHeight + 8}px` } as CSSProperties}
+        style={{ '--below-header': `${topHeight + 8}px` } as CSSProperties}
       >
-        <div className="absolute inset-0">
-          <Picker
-            hall={hall}
-            screenTitle={showtime.movie.title}
-            openSeat={seat}
-            defaultSelected={restore?.seats.map((s) => s.id)}
-            holdExpiresAt={restore?.holdExpiresAt}
-            getShareUrl={(s) => absoluteUrl(paths.seats(showtime.id, s.id))}
-            onSelectionChange={onSelectionChange}
-            onConfirm={onConfirm}
-          />
-        </div>
-
+        {/* Before the picker, so that Tab goes from the title on to the seats. */}
         <div
           ref={topRef}
-          className="pointer-events-none absolute inset-x-0 top-0 bg-linear-to-b from-auditorium via-auditorium/80 to-transparent px-4 pt-3 pb-6 sm:px-6 sm:pb-10"
+          className="short:group-has-[[data-pov=true]]/stage:hidden short:group-has-[[data-compare=true]]/stage:hidden pointer-events-none absolute inset-x-0 top-0 z-10 bg-linear-to-b from-auditorium via-auditorium/90 via-65% to-transparent px-4 pt-3 pb-6 sm:px-6 sm:pb-10 short:right-1/2 short:bg-[radial-gradient(ellipse_at_top_left,var(--color-auditorium)_30%,transparent_70%)]"
         >
           <header className="flex items-center gap-3">
             <Link
@@ -114,22 +104,37 @@ export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
                 )}
               </p>
             </div>
-            <Link href={paths.demo()} className="pointer-events-auto hidden rounded-md sm:block" aria-label="Seatfirst, all movies">
+            <Link href={paths.demo()} className="pointer-events-auto hidden rounded-md sm:block short:hidden" aria-label="Seatfirst, all movies">
               <Logo />
             </Link>
           </header>
         </div>
 
+        <div className="absolute inset-0">
+          <Picker
+            hall={hall}
+            screenTitle={showtime.movie.title}
+            openSeat={seat}
+            defaultSelected={restore?.seats.map((s) => s.id)}
+            holdExpiresAt={restore?.holdExpiresAt}
+            getShareUrl={(s) => absoluteUrl(paths.seats(showtime.id, s.id))}
+            onSelectionChange={onSelectionChange}
+            onConfirm={onConfirm}
+          />
+        </div>
+
         {/* The hall card at the bottom left on larger screens; hidden while sitting in a seat or comparing. */}
-        <div className="pointer-events-none absolute bottom-0 left-0 hidden h-64 w-[28rem] max-w-full bg-[radial-gradient(ellipse_at_bottom_left,var(--color-auditorium)_10%,transparent_68%)] group-has-[[data-pov=true]]/stage:hidden group-has-[[data-compare=true]]/stage:hidden sm:block" />
-        <div className="pointer-events-none absolute bottom-0 left-0 hidden p-6 group-has-[[data-pov=true]]/stage:hidden group-has-[[data-compare=true]]/stage:hidden sm:block">
+        <div className="pointer-events-none absolute bottom-0 left-0 hidden h-64 w-[28rem] max-w-full bg-[radial-gradient(ellipse_at_bottom_left,var(--color-auditorium)_10%,transparent_68%)] group-has-[[data-pov=true]]/stage:hidden group-has-[[data-compare=true]]/stage:hidden sm:block short:hidden" />
+        <div className="pointer-events-none absolute bottom-0 left-0 hidden p-6 group-has-[[data-pov=true]]/stage:hidden group-has-[[data-compare=true]]/stage:hidden sm:block short:hidden">
           <div className="pointer-events-auto">
             <HallCard hall={hall} number={number} />
           </div>
         </div>
       </main>
 
-      <Footer />
+      <div className="short:hidden">
+        <Footer />
+      </div>
     </div>
   );
 }

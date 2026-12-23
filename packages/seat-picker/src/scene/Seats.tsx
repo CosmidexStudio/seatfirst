@@ -9,6 +9,7 @@ import type { Seat, SeatType } from '../types';
 import { isLowEnd } from './quality';
 import { PHOTO_GAIN, usePhotos } from './photos';
 import { buildSeatModel } from './seatModels';
+import { TAP_SLOP, useSeatTaps } from './taps';
 import { shared } from './surfaces';
 import { useDisposeOnChange } from './dispose';
 
@@ -40,6 +41,7 @@ export function Seats() {
   }, [hall.seats]);
 
   usePointerCursor();
+  const tapSeat = useSeatTaps();
   // Seated, in one seat or comparing two: markers would sit right in front of the camera.
   const inPov = usePicker((s) => s.pov !== null || s.compare?.second != null);
 
@@ -47,7 +49,7 @@ export function Seats() {
     <group>
       {SEAT_TYPES.map((type) => {
         const seats = byType.get(type)!;
-        return seats.length > 0 ? <SeatTypeInstances key={type} type={type} seats={seats} /> : null;
+        return seats.length > 0 ? <SeatTypeInstances key={type} type={type} seats={seats} onTap={tapSeat} /> : null;
       })}
       {!inPov && <SeatMarkers />}
       {!inPov && <FocusRing />}
@@ -72,7 +74,14 @@ function seatColor(seat: Seat, s: ColorState, out: THREE.Color): THREE.Color {
 
 const WHITE = new THREE.Color('#ffffff');
 
-function SeatTypeInstances({ type, seats }: { type: SeatType; seats: Seat[] }) {
+interface InstancesProps {
+  type: SeatType;
+  seats: Seat[];
+  /** A finger, not a mouse, came down on a seat. */
+  onTap: (seat: Seat, event: Event) => void;
+}
+
+function SeatTypeInstances({ type, seats, onTap }: InstancesProps) {
   const { palette } = useHallData();
   const store = usePickerStore();
   const selected = usePicker((s) => s.selected);
@@ -152,19 +161,22 @@ function SeatTypeInstances({ type, seats }: { type: SeatType; seats: Seat[] }) {
     if (seat && store.getState().hovered === seat.id) store.getState().setHovered(null);
   };
   const onClick = (e: ThreeEvent<MouseEvent>) => {
-    if (e.delta > 6) return; // the end of a drag, not a click
+    const touch = (e.nativeEvent as PointerEvent).pointerType === 'touch';
+    if (e.delta > (touch ? TAP_SLOP : 6)) return; // the end of a drag, not a click
     if (store.getState().pov) return;
     if (e.nativeEvent.detail > 1) return; // the second click of a double-click
     e.stopPropagation();
     const seat = seatAt(e);
     if (!seat) return;
+    if (touch) {
+      onTap(seat, e.nativeEvent);
+      return;
+    }
     const s = store.getState();
     const before = s.selected;
     s.toggleSeat(seat);
     lastClick.current = { id: seat.id, toggled: store.getState().selected !== before };
-    // Touch has no hover: keep the tapped seat's details showing until the next tap.
-    const touch = (e.nativeEvent as PointerEvent).pointerType === 'touch';
-    s.setFocused(touch ? seat.id : null);
+    s.setFocused(null);
   };
 
   // Double-click: sit in the seat. Its first click already toggled the
@@ -172,6 +184,8 @@ function SeatTypeInstances({ type, seats }: { type: SeatType; seats: Seat[] }) {
   const onDoubleClick = (e: ThreeEvent<MouseEvent>) => {
     // Not while comparing: the first click already picked the second seat.
     if (store.getState().pov || store.getState().compare) return;
+    // Nor by finger: quick taps on seats are just that.
+    if (lastClick.current === null) return;
     e.stopPropagation();
     const seat = seatAt(e);
     if (!seat) return;
@@ -281,10 +295,13 @@ function Marker({ seat, suggested, color }: { seat: Seat; suggested: boolean; co
   const ref = useRef<THREE.Mesh>(null);
   const baseY = seat.position[1] + SEAT_TOP[seat.type];
   const phase = useMemo(() => (seat.number * 0.7) % (Math.PI * 2), [seat.number]);
-  useFrame(({ clock }) => {
+  const time = useRef(0);
+  useFrame((_, delta) => {
     const mesh = ref.current;
     if (!mesh) return;
-    const t = clock.elapsedTime;
+    // Its own clock: the hall's starts over each time the hall wakes from rest.
+    time.current += Math.min(delta, 0.1);
+    const t = time.current;
     mesh.position.y = baseY + Math.sin(t * 2.2 + phase) * 0.05;
     mesh.rotation.y = t * 1.4 + phase;
     mesh.scale.setScalar(suggested ? 1 + Math.sin(t * 5) * 0.18 : 1);

@@ -7,8 +7,8 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
 /**
  * The overview: a three-quarter view from above and behind the last row.
- * Narrow (portrait) viewports pull back and swing toward the center line so
- * the whole width of the hall still fits.
+ * Narrow (portrait) viewports pull back and swing toward the center line, and
+ * every viewport stands far enough away for the outermost seats to show.
  */
 export function overviewCamera(hall: Hall, aspect = 1.6): { position: Vec3; target: Vec3 } {
   const { depth, height, width } = hall.room;
@@ -16,14 +16,37 @@ export function overviewCamera(hall: Hall, aspect = 1.6): { position: Vec3; targ
   // Aiming higher on narrow screens moves the hall down, below the page's header.
   const target: Vec3 = [0, lerp(1.4, height * 0.75, narrow), depth * 0.48];
   const back = lerp(1, 1.75, narrow);
+  const away: Vec3 = [
+    width * lerp(0.42, 0.08, narrow) * back,
+    (height * 1.75 - 1.4) * back,
+    (depth * 1.32 - depth * 0.48) * back,
+  ];
+  const direction = unit(away);
+  const distance = Math.max(Math.hypot(...away), distanceToFit(hall, target, direction, aspect));
   return {
     position: [
-      target[0] + width * lerp(0.42, 0.12, narrow) * back,
-      target[1] + (height * 1.75 - 1.4) * back,
-      target[2] + (depth * 1.32 - depth * 0.48) * back,
+      target[0] + direction[0] * distance,
+      target[1] + direction[1] * distance,
+      target[2] + direction[2] * distance,
     ],
     target,
   };
+}
+
+/** Meters of floor to leave beside the outermost seats. */
+const SIDE_ROOM = 0.7;
+
+/** How far from the target to stand, that way out, to see every seat from side to side. */
+function distanceToFit(hall: Hall, target: Vec3, direction: Vec3, aspect: number): number {
+  const forward: Vec3 = [-direction[0], -direction[1], -direction[2]];
+  const side = unit(cross(forward, [0, 1, 0]));
+  const halfWidth = Math.tan((OVERVIEW_FOV * Math.PI) / 360) * aspect;
+  let distance = 0;
+  for (const seat of hall.seats) {
+    const at = sub(seat.position, target);
+    distance = Math.max(distance, (Math.abs(dot(at, side)) + SIDE_ROOM) / halfWidth - dot(at, forward));
+  }
+  return distance;
 }
 
 const sub = (a: Vec3, b: Vec3): Vec3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

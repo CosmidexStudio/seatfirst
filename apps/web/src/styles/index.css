@@ -1,6 +1,9 @@
 @import 'tailwindcss';
 @import './theme.css';
 
+/* A phone held sideways. */
+@custom-variant short (@media (max-height: 480px));
+
 /* The fonts themselves are imported in app/layout.tsx. */
 
 /* The projector's light as a fill, with variants (hover:bg-light, max-lg:bg-light). */
@@ -51,7 +54,7 @@
   }
 
   .btn-sm {
-    @apply h-9 px-4 text-sm;
+    @apply h-9 px-4 text-sm pointer-coarse:h-11;
   }
 
   .btn-lg {

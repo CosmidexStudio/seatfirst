@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { traitsLine } from '../selection/traits';
 import { useHallData, usePicker, usePickerStore } from '../state/context';
 import type { Seat } from '../types';
+import { withFocus } from './focus';
 import { CloseIcon, CompareIcon, EyeIcon, HeldIcon } from './icons';
 
 /** Short messages (a seat that can't be picked, the hold running out). Fades after a few seconds. */
@@ -10,7 +11,9 @@ export function NoticeBanner() {
   const store = usePickerStore();
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => store.getState().dismissNotice(notice.id), 5000);
+    // Longer messages stay longer: about as long as it takes to read them twice.
+    const time = Math.max(5000, notice.text.length * 110);
+    const timer = window.setTimeout(() => store.getState().dismissNotice(notice.id), time);
     return () => window.clearTimeout(timer);
   }, [notice, store]);
 
@@ -44,6 +47,7 @@ export function SuggestionPanel() {
   const suggestion = usePicker((s) => s.suggestion);
   const hasSelection = usePicker((s) => s.selected.length > 0);
   const store = usePickerStore();
+  const textId = useId();
   if (!suggestion) return null;
   const seats = suggestion.ids.flatMap((id) => seatById.get(id) ?? []);
   const middle = seats[Math.floor((seats.length - 1) / 2)];
@@ -51,17 +55,22 @@ export function SuggestionPanel() {
 
   return (
     <section className="sf-panel sf-suggestion" aria-label="Suggested seats">
-      <p>
+      <p id={textId}>
         <strong>
           {seats.length === 1 ? 'A seat for you' : `${seats.length} together`}: {describeBlock(seats)}.
         </strong>{' '}
         {about && `${traitsLine(about)}.`}
       </p>
       <div className="sf-actions">
-        <button type="button" className="sf-secondary" onClick={() => store.getState().suggest(null)}>
+        <button type="button" className="sf-secondary" onClick={(e) => withFocus(e, () => store.getState().suggest(null))}>
           Dismiss
         </button>
-        <button type="button" className="sf-primary" onClick={() => store.getState().acceptSuggestion()}>
+        <button
+          type="button"
+          className="sf-primary"
+          aria-describedby={textId}
+          onClick={(e) => withFocus(e, () => store.getState().acceptSuggestion(), '.sf-tray .sf-primary')}
+        >
           {hasSelection ? 'Replace my seats' : seats.length === 1 ? 'Select this seat' : 'Select these seats'}
         </button>
       </div>
@@ -74,6 +83,7 @@ export function SelectionTray({ onConfirm }: { onConfirm?: (seats: Seat[]) => vo
   const { seatById, formatPrice } = useHallData();
   const selected = usePicker((s) => s.selected);
   const max = usePicker((s) => s.maxSelectable);
+  const can3d = usePicker((s) => s.can3d);
   const store = usePickerStore();
   // One question at a time: a suggestion is answered first.
   const suggesting = usePicker((s) => s.suggestion !== null);
@@ -96,21 +106,24 @@ export function SelectionTray({ onConfirm }: { onConfirm?: (seats: Seat[]) => vo
               {seat.row}
               {seat.number}
             </span>
-            <span className="sf-muted">{formatPrice(seat.price)}</span>
-            <button
-              type="button"
-              className="sf-icon-button"
-              aria-label={`See the view from row ${seat.row}, seat ${seat.number}`}
-              title="See the view"
-              onClick={() => store.getState().enterPov(seat.id)}
-            >
-              <EyeIcon />
-            </button>
+            <span className="sf-muted sf-chip-price">{formatPrice(seat.price)}</span>
+            {can3d && (
+              <button
+                type="button"
+                className="sf-icon-button"
+                aria-label={`See the view from row ${seat.row}, seat ${seat.number}`}
+                title="See the view"
+                onClick={() => store.getState().enterPov(seat.id)}
+              >
+                <EyeIcon />
+              </button>
+            )}
             <button
               type="button"
               className="sf-icon-button"
               aria-label={`Remove row ${seat.row}, seat ${seat.number}`}
-              onClick={() => store.getState().deselect(seat.id)}
+              onClick={(e) => withFocus(e, () => store.getState().deselect(seat.id), '.sf-chips [data-remove]')}
+              data-remove
             >
               <CloseIcon />
             </button>
@@ -122,7 +135,7 @@ export function SelectionTray({ onConfirm }: { onConfirm?: (seats: Seat[]) => vo
           <span className="sf-muted">Total</span> <strong>{formatPrice(total)}</strong>
         </p>
         <div className="sf-actions">
-          <button type="button" className="sf-secondary" onClick={() => store.getState().clearSelection()}>
+          <button type="button" className="sf-secondary" onClick={(e) => withFocus(e, () => store.getState().clearSelection())}>
             Clear
           </button>
           {onConfirm && (

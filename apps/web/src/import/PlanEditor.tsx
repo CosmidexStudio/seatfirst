@@ -147,7 +147,7 @@ export function PlanEditor({ draft, screen, selected, onSelect, onSelectRow, onM
   }, [extent]);
 
   return (
-    <div className="relative h-full min-h-[22rem]">
+    <div className="relative h-full md:min-h-[22rem]">
       <svg
         ref={svg}
         role="img"

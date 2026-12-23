@@ -155,3 +155,25 @@ describe('restoring a selection', () => {
     expect(late.getState().selected).toEqual([]);
   });
 });
+
+describe('without 3D', () => {
+  it('carries on with the map and keeps the seats picked', () => {
+    const store = createPickerStore(6);
+    store.getState().toggleSeat(seat('A1'));
+    store.getState().enterPov('A2');
+    store.getState().leave3d();
+    expect(store.getState()).toMatchObject({ view: 'map', can3d: false, pov: null, focused: 'A2', selected: ['A1'] });
+    expect(store.getState().notice?.text).toMatch(/on this map/);
+  });
+
+  it('never goes back to the hall, and points a shared seat out on the map', () => {
+    const store = createPickerStore(6);
+    store.getState().leave3d();
+    store.getState().reset(6);
+    expect(store.getState().notice).not.toBeNull();
+    store.getState().setView('3d');
+    store.getState().enterPov('B3');
+    store.getState().startCompare('B3');
+    expect(store.getState()).toMatchObject({ view: 'map', can3d: false, pov: null, compare: null, focused: 'B3' });
+  });
+});

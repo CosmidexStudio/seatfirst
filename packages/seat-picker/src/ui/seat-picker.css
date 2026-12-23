@@ -299,6 +299,18 @@
   display: contents;
 }
 
+.sf-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(372px, 100%);
+}
+
+.sf-stack:empty {
+  display: none;
+}
+
 .sf-notice,
 .sf-suggestion,
 .sf-tray {
@@ -503,6 +515,30 @@
   margin: auto;
 }
 
+.sf-map-letters {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: 24px;
+  height: 100%;
+  pointer-events: none;
+}
+
+.sf-map-letters span {
+  position: absolute;
+  left: 0;
+  width: 24px;
+  padding-block: 3px;
+  border-radius: 6px;
+  background: var(--sf-bg);
+  color: var(--sf-text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
 .sf-map-plan {
   position: absolute;
   inset: 0;
@@ -572,6 +608,13 @@
   cursor: pointer;
 }
 
+/* The whole of a seat's place answers to a tap, not only what is drawn of it. */
+.sf-map-seat::after {
+  content: '';
+  position: absolute;
+  inset: -12% -9%;
+}
+
 .sf-map-seat svg {
   width: 78%;
   height: 78%;
@@ -622,6 +665,30 @@
   gap: 6px;
   width: 100%;
   margin-top: 10px;
+}
+
+/* Phones: the seat last tapped, down where the thumb is. */
+.sf-seat-bar {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 6px 12px;
+  width: min(372px, 100%);
+  padding: 10px 12px 10px 14px;
+}
+
+.sf-seat-bar .sf-see-view {
+  width: auto;
+  margin: 0;
+}
+
+.sf-seat-bar > .sf-details-summary,
+.sf-seat-bar > .sf-notice-line {
+  grid-column: 1 / -1;
+}
+
+.sf-seat-bar > .sf-details-summary {
+  color: var(--sf-muted);
 }
 
 /* ---------- Seat view ---------- */
@@ -1108,9 +1175,11 @@
     align-self: center;
   }
 
+  .sf-stack,
   .sf-notice,
   .sf-suggestion,
   .sf-tray,
+  .sf-seat-bar,
   .sf-pov-panel,
   .sf-show {
     width: 100%;
@@ -1133,6 +1202,11 @@
     display: none;
   }
 
+  /* The bar for the seat you tapped takes its place. */
+  .sf-stack:has(.sf-seat-bar) ~ .sf-legend {
+    display: none;
+  }
+
   .sf-tooltip,
   .sf-map-details {
     width: 248px;
@@ -1149,7 +1223,76 @@
   }
 }
 
-/* Small phones: toolbar buttons show icons only (names stay for screen readers). */
+/* A phone held sideways has no height to spare: once you are picking, the seat key makes way. */
+@media (max-height: 480px) {
+  .sf-stack:not(:empty) ~ .sf-legend {
+    display: none;
+  }
+
+  .sf-reset .sf-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* Fingers need more to aim at than a mouse does. */
+@media (pointer: coarse) {
+  .sf-root {
+    --sf-toolbar-h: 52px;
+  }
+
+  .sf-root :is(.sf-button, .sf-primary, .sf-secondary) {
+    min-height: 44px;
+  }
+
+  .sf-segmented:not(.sf-segmented-inline) button {
+    min-height: 38px;
+  }
+
+  .sf-segmented-inline button {
+    min-height: 40px;
+  }
+
+  .sf-stepper button,
+  .sf-root .sf-icon-button {
+    width: 44px;
+    height: 44px;
+  }
+
+  .sf-link {
+    min-height: 44px;
+  }
+
+  /* The two buttons make up the chip's height, so it takes less room round them. */
+  .sf-chips li {
+    gap: 2px;
+    padding-block: 0;
+    padding-right: 0;
+  }
+
+  .sf-chips li > .sf-icon-button {
+    width: 40px;
+  }
+
+  .sf-chips li > .sf-chip-price {
+    margin: 0 4px;
+  }
+
+  .sf-notice {
+    align-items: center;
+    padding-block: 2px;
+    padding-right: 2px;
+  }
+
+  .sf-notice .sf-icon-button {
+    margin-left: auto;
+  }
+}
+
+/* Small phones: the camera's reset button shows its icon only (its name stays for screen readers). */
 @container (max-width: 440px) {
   .sf-label {
     position: absolute;
@@ -1160,8 +1303,19 @@
     white-space: nowrap;
   }
 
-  .sf-toolbar .sf-button {
-    padding: 8px 10px;
+  /* The total says what they cost; each seat's bar says what it does. */
+  .sf-chip-price {
+    display: none;
+  }
+
+  .sf-toolbar .sf-reset {
+    justify-content: center;
+    width: 44px;
+    padding: 0;
+  }
+
+  .sf-toolbar {
+    gap: 6px;
   }
 }
 

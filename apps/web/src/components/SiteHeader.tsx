@@ -43,7 +43,7 @@ export function SiteHeader({ className = '' }: { className?: string }) {
         {holding ? (
           <Link
             href={paths.checkout()}
-            className="pointer-events-auto flex h-9 items-center gap-2 rounded-full bg-white/[0.05] px-3.5 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] backdrop-blur hover:bg-white/[0.1]"
+            className="pointer-events-auto flex h-9 items-center gap-2 rounded-full pointer-coarse:h-11 bg-white/[0.05] px-3.5 text-sm shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)] backdrop-blur hover:bg-white/[0.1]"
           >
             <span className="size-2 animate-pulse rounded-full bg-light" aria-hidden="true" />
             <span>
@@ -70,7 +70,7 @@ function NavLink({ href, active, children }: { href: string; active: RegExp; chi
     <Link
       href={href}
       aria-current={current ? 'page' : undefined}
-      className={`pointer-events-auto rounded-full px-3.5 py-1.5 max-[380px]:px-2.5 text-sm font-medium sm:px-4 whitespace-nowrap transition-colors ${current ? 'bg-white/[0.1] text-screen shadow-[inset_0_1px_0_rgb(255_255_255/0.1)]' : 'text-usher hover:text-screen'}`}
+      className={`pointer-events-auto rounded-full px-3.5 py-1.5 pointer-coarse:py-2.5 max-[380px]:px-2.5 text-sm font-medium sm:px-4 whitespace-nowrap transition-colors ${current ? 'bg-white/[0.1] text-screen shadow-[inset_0_1px_0_rgb(255_255_255/0.1)]' : 'text-usher hover:text-screen'}`}
     >
       {children}
     </Link>

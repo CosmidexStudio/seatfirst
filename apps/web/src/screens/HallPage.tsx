@@ -31,11 +31,8 @@ function SavedHall({ hallId }: { hallId: string }) {
 
   return (
     <div className="flex h-dvh flex-col">
-      <main id="main" className="relative min-h-0 flex-1 overflow-hidden" style={{ '--sf-inset-top': '72px' } as React.CSSProperties}>
-        <div className="absolute inset-0">
-          <Picker hall={hall} />
-        </div>
-        <header className="pointer-events-none absolute inset-x-0 top-0 flex items-center gap-3 bg-linear-to-b from-auditorium via-auditorium/80 to-transparent px-4 pt-3 pb-8 sm:px-6">
+      <main id="main" className="relative min-h-0 flex-1 overflow-hidden [--sf-inset-top:72px]">
+        <header className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-3 bg-linear-to-b from-auditorium via-auditorium/80 to-transparent px-4 pt-3 pb-8 sm:px-6">
           <Link
             href={paths.importHall(hallId)}
             aria-label="Back to editing the hall"
@@ -50,6 +47,9 @@ function SavedHall({ hallId }: { hallId: string }) {
             <p className="truncate text-xs text-usher">Imported hall, {hall.seats.length} seats. Seats picked here aren’t booked.</p>
           </div>
         </header>
+        <div className="absolute inset-0">
+          <Picker hall={hall} />
+        </div>
       </main>
     </div>
   );

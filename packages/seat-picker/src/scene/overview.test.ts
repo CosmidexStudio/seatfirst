@@ -17,6 +17,35 @@ const hall = generateHall({
   prices: { standard: 10 },
 });
 
+describe('the overview', () => {
+  it.each([
+    [1440, 900],
+    [820, 1180],
+    [375, 740],
+    [320, 520],
+  ])('shows every seat from side to side, at %i x %i', (width, height) => {
+    const wide = generateHall({
+      id: 'wide',
+      name: 'Wide Hall',
+      theaterName: 'Test Theater',
+      seed: 7,
+      rows: 14,
+      blocks: [6, 14, 6],
+      firstRowZ: 6,
+      screen: { width: 16, height: 6.7, bottomY: 1.2, z: 1, format: 'standard' },
+      speakerLayout: '7.1',
+      prices: { standard: 10 },
+    });
+    const { position, target } = overviewCamera(wide, width / height);
+    const camera = new THREE.PerspectiveCamera(OVERVIEW_FOV, width / height, 0.1, 250);
+    camera.position.set(...position);
+    camera.lookAt(...target);
+    camera.updateMatrixWorld();
+    const across = wide.seats.map((s) => Math.abs(new THREE.Vector3(...s.position).project(camera).x));
+    expect(Math.max(...across)).toBeLessThan(1);
+  });
+});
+
 describe('the loader’s camera', () => {
   it.each([
     [1440, 900],

@@ -66,7 +66,8 @@ export class ShowEngine {
     const video = document.createElement('video');
     video.crossOrigin = 'anonymous'; // needed for a video texture and color sampling from another origin
     video.playsInline = true;
-    video.preload = 'auto';
+    // A phone may be paying for every megabyte: wait until the film is started.
+    video.preload = window.matchMedia('(pointer: coarse)').matches ? 'metadata' : 'auto';
     video.src = src;
     this.video = video;
     this.snapshot = {

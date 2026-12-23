@@ -18,3 +18,36 @@ export function isLowEnd(): boolean {
   lowEnd ??= detectLowEnd();
   return lowEnd;
 }
+
+export interface Detail {
+  /** Most canvas pixels drawn per CSS pixel. */
+  sharpness: number;
+  /** Soft shading in the corners and glow round the lights. */
+  effects: boolean;
+}
+
+const FULL_STEPS: readonly Detail[] = [
+  { sharpness: 2, effects: true },
+  { sharpness: 1.5, effects: true },
+  { sharpness: 1.5, effects: false },
+  { sharpness: 1.1, effects: false },
+];
+const LOW_END_STEPS: readonly Detail[] = [
+  { sharpness: 1.5, effects: false },
+  { sharpness: 1.2, effects: false },
+  { sharpness: 1, effects: false },
+];
+
+/**
+ * How finely to draw, best first. The low-end check only guesses (iPhones
+ * don't say how much memory they have), so the picker steps down from the
+ * first when it sees that frames come too slowly.
+ */
+export const detailSteps = (): readonly Detail[] => (isLowEnd() ? LOW_END_STEPS : FULL_STEPS);
+
+/** The step this device could keep up with, for the next hall opened on the page. */
+let settled = 0;
+export const settledDetail = (): number => settled;
+export const settleDetail = (step: number): void => {
+  settled = step;
+};
