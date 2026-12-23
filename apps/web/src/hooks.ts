@@ -45,14 +45,21 @@ export function useCountdown(until: number | null | undefined): number | null {
 export function usePageTitle(title: string): void {
   useEffect(() => {
     const wanted = `${title} | Seatfirst — by Cosmidex Studio`;
+    let route = document.title;
     const apply = () => {
-      if (document.title !== wanted) document.title = wanted;
+      if (document.title === wanted) return;
+      route = document.title;
+      document.title = wanted;
     };
     apply();
     // Next.js can put the route's own title in after this runs, so hold on to ours.
     const observer = new MutationObserver(apply);
     observer.observe(document.head, { childList: true, subtree: true, characterData: true });
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      // On the way out it may have been the next page's title that was held back.
+      document.title = route;
+    };
   }, [title]);
 }
 
