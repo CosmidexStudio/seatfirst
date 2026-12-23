@@ -347,12 +347,14 @@ interface SettingsPanelProps {
   onChange: (next: DraftSettings) => void;
   /** The values the builder works out, shown in empty fields. */
   auto: { screenWidth: number; screenDistance: number; roomWidth: number; roomDepth: number };
+  /** Tickets may be out: rows and seats keep their letters and numbers. */
+  fixedNumbers: boolean;
   onReletter: () => void;
   onRecount: () => void;
   onStraighten: () => void;
 }
 
-export function SettingsPanel({ settings: s, onChange, auto, onReletter, onRecount, onStraighten }: SettingsPanelProps) {
+export function SettingsPanel({ settings: s, onChange, auto, fixedNumbers, onReletter, onRecount, onStraighten }: SettingsPanelProps) {
   const set = (patch: Partial<DraftSettings>) => onChange({ ...s, ...patch });
   const price = (type: 'standard' | 'recliner' | 'couch') => (v: number | undefined) => set({ prices: { ...s.prices, [type]: v } });
   const nameId = useId();
@@ -420,15 +422,21 @@ export function SettingsPanel({ settings: s, onChange, auto, onReletter, onRecou
           <NumberField label="Standard price" auto="12" min={0} max={500} step={0.5} value={s.prices?.standard} onChange={price('standard')} />
           <NumberField label="Recliner price" auto="12" min={0} max={500} step={0.5} value={s.prices?.recliner} onChange={price('recliner')} />
           <NumberField label="Couch price" auto="12" min={0} max={500} step={0.5} value={s.prices?.couch} onChange={price('couch')} />
-          <Segmented
-            label="Seat 1 is on the"
-            options={[
-              { value: 'left', label: 'Number from left' },
-              { value: 'right', label: 'From right' },
-            ]}
-            value={s.numberedFrom ?? 'left'}
-            onChange={(numberedFrom) => set({ numberedFrom })}
-          />
+          {fixedNumbers ? (
+            <p className="text-sm text-usher">
+              This hall has films in it, so every seat keeps the number that is on people’s tickets. New seats get the next free number in their row.
+            </p>
+          ) : (
+            <Segmented
+              label="Seat 1 is on the"
+              options={[
+                { value: 'left', label: 'Number from left' },
+                { value: 'right', label: 'From right' },
+              ]}
+              value={s.numberedFrom ?? 'left'}
+              onChange={(numberedFrom) => set({ numberedFrom })}
+            />
+          )}
           <NumberField
             label="Book seats at random"
             unit="%"
@@ -440,12 +448,16 @@ export function SettingsPanel({ settings: s, onChange, auto, onReletter, onRecou
             onChange={(v) => set({ simulateBookings: v === undefined ? undefined : Math.min(0.95, Math.max(0, v / 100)) })}
           />
           <div className="flex flex-wrap gap-2 pt-1">
-            <button type="button" className={buttonClass} onClick={onReletter}>
-              Letter rows A, B, C…
-            </button>
-            <button type="button" className={buttonClass} onClick={onRecount}>
-              Number seats again
-            </button>
+            {!fixedNumbers && (
+              <>
+                <button type="button" className={buttonClass} onClick={onReletter}>
+                  Letter rows A, B, C…
+                </button>
+                <button type="button" className={buttonClass} onClick={onRecount}>
+                  Number seats again
+                </button>
+              </>
+            )}
             <button type="button" className={buttonClass} onClick={onStraighten}>
               Face seats along rows
             </button>

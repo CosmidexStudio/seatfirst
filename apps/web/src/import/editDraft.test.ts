@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { HallDraft } from '@seatfirst/seat-picker/core';
-import { addSeat, duplicateSeats, reletterRows, commit, moveSeats, redo, removeSeats, rowsOf, setRow, setStatus, setType, startHistory, toggleWalkway, undo } from './editDraft';
+import { buildHallFromDraft, fixNumbers, type HallDraft } from '@seatfirst/seat-picker/core';
+import { addSeat, duplicateSeats, reletterRows, commit, moveSeats, recountSeats, redo, removeSeats, rowsOf, setRow, setStatus, setType, startHistory, toggleWalkway, undo } from './editDraft';
 
 const draft: HallDraft = {
   seats: [
@@ -12,6 +12,50 @@ const draft: HallDraft = {
   pillars: [],
   walkwaysBefore: ['B'],
 };
+
+describe('a hall with tickets out', () => {
+  // Read from a drawing: no seat has a number of its own.
+  const drawn: HallDraft = {
+    seats: [5, 6, 7].flatMap((z, r) => [-1.2, -0.6, 0, 0.6, 1.2].map((x) => ({ x, z, row: 'ABC'[r]!, type: 'standard' as const, status: 'available' as const }))),
+    pillars: [],
+    walkwaysBefore: [],
+  };
+  const places = (d: HallDraft, numberedFrom: 'left' | 'right') =>
+    new Map(buildHallFromDraft(d, { id: 'x', name: 'X', numberedFrom }).seats.map((s) => [s.id, s.position[0]]));
+
+  it.each(['left', 'right'] as const)('keeps every seat its number, counted from the %s', (from) => {
+    const before = places(drawn, from);
+    const fixed = fixNumbers(drawn, from);
+    expect(places(fixed, from)).toEqual(before);
+
+    // B's second seat goes, one joins at the end of B, and a seat moves from C to A.
+    let next = removeSeats(fixed, new Set([6]));
+    next = addSeat(next, 1.8, 6, 'standard');
+    const mover = new Set([next.seats.findIndex((s) => s.row === 'C')]);
+    next = setRow(moveSeats(next, mover, 3, -2), mover, 'A');
+    const after = places(next, from);
+    for (const [id, x] of after) if (before.has(id)) expect([id, x]).toEqual([id, before.get(id)]);
+    expect(after.has('B6')).toBe(true);
+    expect(next.seats.filter((s) => s.row === 'A').map((s) => s.number)).toContain(6);
+  });
+
+  it('never gives a new seat the number of one taken out', () => {
+    const fixed = fixNumbers(drawn);
+    const last = fixed.seats.findIndex((s) => s.row === 'A' && s.number === 5);
+    const next = addSeat(removeSeats(fixed, new Set([last])), 1.9, 5, 'standard');
+    expect(next.seats.at(-1)).toMatchObject({ row: 'A', number: 6 });
+    // Nor a new row the letter of one that is gone.
+    const rowGone = removeSeats(fixed, new Set(fixed.seats.flatMap((s, i) => (s.row === 'C' ? [i] : []))));
+    expect(addSeat(rowGone, 0, 9, 'standard').seats.at(-1)!.row).toBe('D');
+  });
+
+  it('leaves letters and numbers alone', () => {
+    const fixed = fixNumbers(drawn);
+    expect(recountSeats(fixed)).toBe(fixed);
+    expect(reletterRows(fixed)).toBe(fixed);
+    expect(duplicateSeats(fixed, new Set([0])).draft.seats.at(-1)!.number).toBe(6);
+  });
+});
 
 describe('draft edits', () => {
   it('changes type and status of the picked seats only', () => {

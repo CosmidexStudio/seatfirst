@@ -39,6 +39,11 @@ export interface HallDraft {
   pillars: DraftPillar[];
   /** Rows with a walkway (cross aisle) in front of them. */
   walkwaysBefore: string[];
+  /**
+   * Set once tickets may have been sold: the highest seat number ever used in
+   * each row. From then on every seat keeps its number, and none is used twice.
+   */
+  fixedNumbers?: Record<string, number>;
   /** The screen as the plan shows it: its surface's z and its width. Missing: placed in front of the first row. */
   screen?: { z: number; width: number };
 }
@@ -86,6 +91,28 @@ export function draftRows(draft: Pick<HallDraft, 'seats'>): { label: string; sea
   return [...byRow.entries()]
     .map(([label, seats]) => ({ label, seats: seats.sort((a, b) => a.x - b.x) }))
     .sort((a, b) => mean(a.seats.map((s) => s.z)) - mean(b.seats.map((s) => s.z)));
+}
+
+/** The number of the seat at place `k` in its row, for seats that don't have one of their own. */
+const countedNumber = (k: number, seats: number, from: DraftSettings['numberedFrom']) => (from === 'right' ? seats - k : k + 1);
+
+/**
+ * Write every seat's number, as the hall built from this draft has it, into
+ * the draft for good. Afterwards taking a seat out or adding one doesn't
+ * change which seat "G9" on someone's ticket is.
+ */
+export function fixNumbers(draft: HallDraft, numberedFrom?: DraftSettings['numberedFrom']): HallDraft {
+  if (draft.fixedNumbers) return draft;
+  const numbers = new Map<DraftSeat, number>();
+  const fixedNumbers: Record<string, number> = {};
+  for (const row of draftRows(draft)) {
+    row.seats.forEach((s, k) => {
+      const number = s.number ?? countedNumber(k, row.seats.length, numberedFrom);
+      numbers.set(s, number);
+      fixedNumbers[row.label] = Math.max(fixedNumbers[row.label] ?? 0, number);
+    });
+  }
+  return { ...draft, seats: draft.seats.map((s) => ({ ...s, number: numbers.get(s) })), fixedNumbers };
 }
 
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / Math.max(1, v.length);
@@ -279,7 +306,7 @@ export function buildHallFromDraft(draft: HallDraft, settings: DraftSettings): H
     const riser = risers[i]!;
     row.seats.forEach((s, k) => {
       const z = s.z + dz;
-      const number = s.number ?? (settings.numberedFrom === 'right' ? row.seats.length - k : k + 1);
+      const number = s.number ?? countedNumber(k, row.seats.length, settings.numberedFrom);
       const id = `${row.label}${number}`;
       if (ids.has(id)) throw new Error(`Seat ${id} appears twice.`);
       ids.add(id);

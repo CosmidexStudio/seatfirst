@@ -27,8 +27,25 @@ export const moveSeats = (draft: HallDraft, picked: ReadonlySet<number>, dx: num
   mapSelected(draft, picked, (s) => ({ ...s, x: round(s.x + dx), z: round(s.z + dz) }));
 
 /**
+ * In a hall whose numbers are fixed: give the seats without one the next in
+ * their row that no seat has ever had.
+ */
+function numberNew(draft: HallDraft): HallDraft {
+  if (!draft.fixedNumbers) return draft;
+  const fixedNumbers = { ...draft.fixedNumbers };
+  const seats = draft.seats.map((s) => {
+    if (s.number !== undefined) return s;
+    const number = (fixedNumbers[s.row] ?? 0) + 1;
+    fixedNumbers[s.row] = number;
+    return { ...s, number };
+  });
+  return { ...draft, seats, fixedNumbers };
+}
+
+/**
  * Put seats in a row (a new one, or another that exists). Their numbers are
- * cleared, so they are counted along the row again.
+ * cleared, so they are counted along the row again; or, where numbers are
+ * fixed, they get new ones and every other seat keeps its own.
  */
 export function setRow(draft: HallDraft, picked: ReadonlySet<number>, label: string): HallDraft {
   const clean = label.trim().toUpperCase();
@@ -38,6 +55,7 @@ export function setRow(draft: HallDraft, picked: ReadonlySet<number>, label: str
   // A row renamed as a whole keeps its walkway.
   const emptied = [...moved].filter((r) => r && !next.seats.some((s) => s.row === r)) as string[];
   const walkwaysBefore = next.walkwaysBefore.map((r) => (emptied.includes(r) ? clean : r)).filter((r, i, all) => all.indexOf(r) === i);
+  if (draft.fixedNumbers) return numberNew({ ...next, walkwaysBefore });
   // Seats that stay in their row keep numbers that may now skip; recount those rows too.
   const recount = new Set([...moved].filter(Boolean) as string[]);
   return {
@@ -88,7 +106,8 @@ export function redo(h: History): History {
 
 /** A row label not used yet. */
 function freeLabel(draft: HallDraft): string {
-  const used = new Set(draft.seats.map((s) => s.row));
+  // Nor one that is printed on tickets.
+  const used = new Set([...draft.seats.map((s) => s.row), ...Object.keys(draft.fixedNumbers ?? {})]);
   let i = 0;
   while (used.has(rowLabel(i))) i++;
   return rowLabel(i);
@@ -108,6 +127,7 @@ export function addSeat(draft: HallDraft, x: number, z: number, type: SeatType):
     }
   }
   const seat: DraftSeat = { x: round(x), z: round(z), row: row ?? freeLabel(draft), type, status: 'available' };
+  if (draft.fixedNumbers) return numberNew({ ...draft, seats: [...draft.seats, seat] });
   // Seats of that row are counted again, so the new one gets its place in the numbering.
   const seats = draft.seats.map((s) => (s.row === seat.row ? { ...s, number: undefined } : s));
   return { ...draft, seats: [...seats, seat] };
@@ -133,7 +153,7 @@ export function duplicateSeats(draft: HallDraft, picked: ReadonlySet<number>): {
   }));
   const start = draft.seats.length;
   return {
-    draft: { ...draft, seats: [...draft.seats, ...copies] },
+    draft: numberNew({ ...draft, seats: [...draft.seats, ...copies] }),
     added: new Set(copies.map((_, k) => start + k)),
   };
 }
@@ -148,6 +168,7 @@ export function removePillar(draft: HallDraft, index: number): HallDraft {
 
 /** Letter every row again from the screen back: A, B, C… (no I or O). Walkways follow their rows. */
 export function reletterRows(draft: HallDraft): HallDraft {
+  if (draft.fixedNumbers) return draft;
   const rows = draftRows(draft).map((r) => r.label);
   const next = new Map(rows.map((label, i) => [label, rowLabel(i)]));
   return {
@@ -158,7 +179,8 @@ export function reletterRows(draft: HallDraft): HallDraft {
 }
 
 /** Forget printed seat numbers, so every row is counted from the numbering side. */
-export const recountSeats = (draft: HallDraft): HallDraft => ({ ...draft, seats: draft.seats.map((s) => ({ ...s, number: undefined })) });
+export const recountSeats = (draft: HallDraft): HallDraft =>
+  draft.fixedNumbers ? draft : { ...draft, seats: draft.seats.map((s) => ({ ...s, number: undefined })) };
 
 /** Forget stored seat angles, so seats face the way their row curves. */
 export const straightenSeats = (draft: HallDraft): HallDraft => ({ ...draft, seats: draft.seats.map((s) => ({ ...s, rotation: undefined })) });

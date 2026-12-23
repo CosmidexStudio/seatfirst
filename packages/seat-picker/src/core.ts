@@ -36,7 +36,7 @@ export { parseTextPlan, parseCsvPlan, parseJsonPlan, plansFromRecords, validateH
 export type { SeatPlan, PlanSeat, PlanIssue, ParsedPlan, RecordOptions } from './layout/seatPlan';
 export { draftFromPlan, placeRow } from './layout/gridDraft';
 export type { GridOptions } from './layout/gridDraft';
-export { buildHallFromDraft, crowdedRows, draftFromHall, draftRows, draftScreen, fitRowCurve, groupIntoRows, labelRows, spaceDraft } from './layout/hallDraft';
+export { buildHallFromDraft, crowdedRows, draftFromHall, draftRows, draftScreen, fitRowCurve, fixNumbers, groupIntoRows, labelRows, spaceDraft } from './layout/hallDraft';
 export type { DraftPillar, DraftSeat, DraftSettings, HallDraft } from './layout/hallDraft';
 export { analyzeDxf, draftFromDxf, parseDxf, typeFromName } from './layout/dxf';
 export type { DxfAnalysis, DxfBlockSummary, DxfDrawing, DxfImportChoice, ScreenSide } from './layout/dxf';

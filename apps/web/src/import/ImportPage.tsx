@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
-import { buildHallFromDraft, crowdedRows, draftScreen, spaceDraft, type DraftSettings, type Hall, type HallDraft, type PlanIssue } from '@seatfirst/seat-picker/core';
+import { buildHallFromDraft, crowdedRows, draftScreen, fixNumbers, spaceDraft, type DraftSettings, type Hall, type HallDraft, type PlanIssue } from '@seatfirst/seat-picker/core';
 import { BackIcon } from '../components/icons';
 import { Logo } from '../components/Logo';
 import { PageShell } from '../components/SiteHeader';
@@ -12,7 +12,7 @@ import { useHydrated, usePageTitle } from '../hooks';
 import { paths } from '../paths';
 import { hallId, savedHalls, type SavedHall } from '../data/savedHalls';
 import { useSavedHalls } from '../state/savedHalls';
-import { cinemaStore } from '../state/cinema';
+import { cinemaStore, useCinema } from '../state/cinema';
 import * as edit from './editDraft';
 import { openFile, sourceDraft, TEXT_SAMPLE, type ImportSource } from './importSource';
 import { IssueList, Section, SelectionPanel, SettingsPanel, SourcePanel } from './panels';
@@ -320,7 +320,11 @@ type View = 'plan' | 'split' | '3d';
 function Editor({ initial, onClose }: { initial: Workspace; onClose: () => void }) {
   const [source, setSource] = useState(initial.source);
   const router = useRouter();
-  const [history, setHistory] = useState(() => edit.startHistory(initial.draft));
+  // Once a film is in the hall, tickets are sold by seat number: from then on each seat keeps its own.
+  const onProgram = useCinema((s) => s.schedule.added.some((show) => show.hallKey === initial.settings.id));
+  const [history, setHistory] = useState(() =>
+    edit.startHistory(onProgram ? fixNumbers(initial.draft, initial.settings.numberedFrom) : initial.draft),
+  );
   const [settings, setSettings] = useState(initial.settings);
   const [sourceIssues, setSourceIssues] = useState(initial.issues);
   const [selected, setSelected] = useState<Set<number>>(new Set());
@@ -402,6 +406,10 @@ function Editor({ initial, onClose }: { initial: Workspace; onClose: () => void 
 
   const save = (): boolean => {
     if (!canSave) return false;
+    if (onProgram && !draft.fixedNumbers) {
+      setNotice('A film was put in this hall while you were editing it, so its seat numbers are now fixed. Open the hall again to change it.');
+      return false;
+    }
     const name = settings.name.trim() || 'Imported hall';
     try {
       savedHalls.save({ id: settings.id, name, savedAt: Date.now(), draft, settings: { ...settings, name } });
@@ -500,7 +508,7 @@ function Editor({ initial, onClose }: { initial: Workspace; onClose: () => void 
         <Link href={paths.home()} className="hidden rounded-md xl:block" aria-label="Seatfirst, all movies">
           <Logo />
         </Link>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-44 flex-1">
           <h1 tabIndex={-1} className="truncate text-lg leading-tight font-semibold text-screen outline-none">
             {settings.name || 'Imported hall'}
           </h1>
@@ -651,18 +659,19 @@ function Editor({ initial, onClose }: { initial: Workspace; onClose: () => void 
               </p>
             </Section>
           )}
-          <SourcePanel source={source} onChange={changeSource} />
+          {!draft.fixedNumbers && <SourcePanel source={source} onChange={changeSource} />}
           <SettingsPanel
             settings={settings}
             onChange={changeSettings}
             auto={auto}
+            fixedNumbers={!!draft.fixedNumbers}
             onReletter={() => apply(edit.reletterRows(draft))}
             onRecount={() => apply(edit.recountSeats(draft))}
             onStraighten={() => apply(edit.straightenSeats(draft))}
           />
         </aside>
 
-        <main id="main" className="grid min-h-0 min-w-0 flex-1 grid-rows-1" style={{ gridTemplateColumns: view === 'split' ? '1fr 1fr' : '1fr' }}>
+        <main id="main" className="grid min-h-0 min-w-0 flex-1 grid-rows-1 overflow-hidden" style={{ gridTemplateColumns: view === 'split' ? '1fr 1fr' : '1fr' }}>
           {view !== '3d' && (
             <div className="min-h-0 min-w-0 bg-stage">
               <PlanEditor
