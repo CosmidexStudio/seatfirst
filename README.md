@@ -57,6 +57,9 @@ npm test           # Vitest unit tests, both packages
   - `ui/` — the HTML overlay: toolbar, seat details, selection tray, legend, 2D seat map.
     It keeps off the cinema screen: the how-to hint is low in the view and goes after the first click or
     scroll, and **Reset view** appears only once the camera has moved.
+  - `way/` — finding a seat on foot. `way.ts` (+ unit tests) works out the shortest way from a door, through the aisles
+    and past as few people as it can, as things to do and a path on the floor; with a wheelchair space it takes no
+    steps. `<HallWalk />` walks that path in 3D, along a line on the floor (exported from `tour.ts`).
   - `theme.ts` — colors inside the 3D canvas (module-owned so the widget
     works on any site).
 - `apps/web/src/` — the website that uses it.
@@ -70,6 +73,8 @@ npm test           # Vitest unit tests, both packages
     a warm black house, red seats, white words, and gold for what you press and the seats you chose.
     Big Shoulders, film-poster lettering, for anything said large, and Instrument Sans for the rest.
     `styles/index.css` has the `.title`, `.heading`, `.btn` and `.frame` styles. `brand.ts` holds the gold for the picker's `accentColor`.
+  - `screens/FindSeatPage.tsx`, `way/words.ts` (+ unit tests) — **Find my seat**: a dark page with large words for a phone in a
+    dim hall. The directions are the page; the 3D walk plays over the plan with the way drawn on it, which stays where 3D can't run.
   - `data/halls.ts` — the three sample halls. `data/cinemaHalls.ts` — every hall that can play films: those three and
     the ones imported in this browser, which start empty at the prices of their plan. `data/savedHalls.ts` keeps the
     imported ones in localStorage.
@@ -287,6 +292,7 @@ are drawn when asked for, so hosting needs a Node server or a host that runs Nex
 | `/seats/<showtime id>` | The seat picker for that showing (`?seat=` opens a seat view); once the film has started, to look around only |
 | `/checkout` | Your seats lit on the hall's plan, prices, the hold countdown and a mock **Pay** button |
 | `/tickets/<reference>` | The ticket: your seats on the plan, a code placeholder and **Share your seat view** |
+| `/tickets/<reference>/seat` | **Find my seat**: the way from the hall's door to your seats, in words and as a walk in 3D |
 | `/cinema` | For cinemas: every hall's day with its seats filling up, what needs the staff, adding a showing (`?add=<hall>`), finding a booking, and the steps to a first hall on sale |
 | `/cinema/showings/<showtime>` | Who sits where: move or refund a booking, keep seats back, change the start or cancel (`?booking=` opens one) |
 | `/cinema/halls`, `/cinema/halls/<hall>` | Prices, seats off sale, and which rows sell (`?view=sales`), for the sample halls and imported ones |
@@ -334,7 +340,7 @@ marked.
    walkways; re-letter rows and renumber seats. **Make room** (`spaceDraft`) spreads seats that overlap,
    keeping aisles, and moves rows back until each has legroom (more behind recliners).
 3. **Set up the room**: step height, flat front rows, room size, the screen (width, distance, curve)
-   and sound, seen in 3D.
+   and sound, seen in 3D, and the door people come in by, for **Find my seat**.
 4. **Put it on sale**: name and prices, then save, put a film in it, price single seats, or see it as
    a customer. Pretend bookings and downloading a copy are here too.
 
