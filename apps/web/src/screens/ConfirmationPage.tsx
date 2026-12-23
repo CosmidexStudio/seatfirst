@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { createRng, hashString } from '@seatfirst/seat-picker/core';
 import { CheckIcon, ShareIcon } from '../components/icons';
+import { ScreenMessage } from '../components/ScreenMessage';
 import { PageShell } from '../components/SiteHeader';
 import { YourSeats } from '../components/YourSeats';
 import { findShowtime, formatLongDay, formatTime, hallTitle } from '../data/showtimes';
@@ -10,34 +11,46 @@ import { describeSeats, formatMoney } from '../format';
 import { useHydrated } from '../hooks';
 import { absoluteUrl, paths } from '../paths';
 import { useBooking, type Booking } from '../state/booking';
+import { useBookingNow } from '../state/cinema';
 import { NotFoundPage } from './NotFoundPage';
 
 export function ConfirmationPage({ reference }: { reference: string }) {
   const booking = useBooking((s) => s.bookings[reference]);
+  const { seats, moved, refunded } = useBookingNow(booking);
   const showtime = booking ? findShowtime(booking.showtimeId) : undefined;
   // Tickets are in the browser's storage: until it has been read, don't say this one is missing.
   if (!useHydrated()) return <PageShell>{null}</PageShell>;
   if (!booking || !showtime) return <NotFoundPage what="ticket" />;
 
+  if (refunded) {
+    return (
+      <ScreenMessage title="This booking was refunded" href={paths.movie(showtime.movieId)} action="Pick another time">
+        The cinema paid back {formatMoney(booking.total - booking.fees)} for your tickets to {showtime.movie.title}. This being a demo, no money moved.
+      </ScreenMessage>
+    );
+  }
+
   // Friends get the view from the middle seat of the booking.
-  const middle = [...booking.seats].sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number)[
-    Math.floor(booking.seats.length / 2)
+  const middle = [...seats].sort((a, b) => a.row.localeCompare(b.row) || a.number - b.number)[
+    Math.floor(seats.length / 2)
   ]!;
 
   return (
     <PageShell>
       <h1 tabIndex={-1} className="title outline-none">
-        You’re booked
+        {moved ? 'You have new seats' : 'You’re booked'}
       </h1>
-      <p className="mt-4 text-lg text-usher">Show the code at the door. Your {booking.seats.length === 1 ? 'seat is' : 'seats are'} lit on the plan.</p>
+      <p className="mt-4 text-lg text-usher">{moved && `The cinema moved you from ${describeSeats(booking.seats).replace(/^R/, 'r')}. The same code still works. `}
+        {!moved && 'Show the code at the door. '}
+        Your {seats.length === 1 ? 'seat is' : 'seats are'} lit on the plan.</p>
 
       <article aria-label={`Ticket ${booking.reference}`} className="mt-8 grid overflow-hidden rounded-2xl md:mt-12 lg:grid-cols-[1fr_25rem]">
-        <YourSeats showtime={showtime} seats={booking.seats} className="rounded-none max-lg:order-last" />
+        <YourSeats showtime={showtime} seats={seats} className="rounded-none max-lg:order-last" />
         <div className="flex flex-col bg-screen p-6 text-auditorium sm:p-9">
           <h2 className="font-display text-5xl leading-[0.88] font-extrabold sm:text-6xl">{showtime.movie.title}</h2>
           <dl className="mt-7 grid grid-cols-2 gap-x-6 gap-y-5">
             <TicketField label="Seats" wide>
-              {describeSeats(booking.seats)}
+              {describeSeats(seats)}
             </TicketField>
             <TicketField label="Day">{formatLongDay(showtime.date)}</TicketField>
             <TicketField label="Time">{formatTime(showtime.time)}</TicketField>

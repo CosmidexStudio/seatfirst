@@ -1,4 +1,4 @@
-import { createRng, generateHall, hashString, type Hall, type HallParams } from '@seatfirst/seat-picker/core';
+import { createRng, hashString, type Hall, type HallParams } from '@seatfirst/seat-picker/core';
 import { grandHallParams, hallLabels, premiumHallParams, stadiumHallParams } from './halls';
 import { findMovie, movies, type Movie } from './movies';
 
@@ -10,7 +10,7 @@ export const hallsByKey = {
 } as const satisfies Record<string, HallParams>;
 
 export type HallKey = keyof typeof hallsByKey;
-const HALL_KEYS = Object.keys(hallsByKey) as HallKey[];
+export const HALL_KEYS = Object.keys(hallsByKey) as HallKey[];
 
 export interface Showtime {
   /** "<movie>--<yyyy-mm-dd>--<hall key>--<hhmm>", readable and parseable. */
@@ -25,8 +25,6 @@ export interface Showtime {
 
 /** How many days ahead the demo shows. */
 export const DAYS_AHEAD = 3;
-
-const SLOTS = ['11:15', '13:40', '16:20', '18:45', '20:10', '21:30', '22:45'];
 
 /** yyyy-mm-dd in local time. */
 export function isoDate(date: Date): string {
@@ -45,17 +43,51 @@ export function showtimeId(movieId: string, date: string, hallKey: HallKey, time
   return `${movieId}--${date}--${hallKey}--${time.replace(':', '')}`;
 }
 
-/** A movie's showtimes on one date: one to three a hall, the same every time for the same day. */
-export function showtimesFor(movieId: string, date: string): Showtime[] {
-  return HALL_KEYS.flatMap((hallKey) => {
-    const rng = createRng(hashString(`${movieId}|${date}|${hallKey}`));
-    const count = 1 + Math.floor(rng() * 3);
-    const picked = new Set<string>();
-    while (picked.size < count) picked.add(SLOTS[Math.floor(rng() * SLOTS.length)]!);
-    return [...picked]
-      .sort()
-      .map((time) => ({ id: showtimeId(movieId, date, hallKey, time), movieId, date, time, hallKey }));
+/** Between two films in a hall: trailers before, cleaning after. */
+const TURNAROUND = 30;
+/** The last film of the day starts by a quarter past ten. */
+const LAST_START = 22 * 60 + 15;
+
+/** Minutes since midnight, for a "19:30" time. */
+export function minutesOf(time: string): number {
+  return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+}
+
+const programs = new Map<string, Showtime[]>();
+
+/**
+ * Everything the cinema shows on one date, hall by hall and in order of time: one film after
+ * another in each hall, never two at once. The same every time for the same day.
+ */
+export function program(date: string): Showtime[] {
+  const known = programs.get(date);
+  if (known) return known;
+  const rng = createRng(hashString(`program|${date}`));
+  const order = [...movies];
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  const shows: Showtime[] = [];
+  HALL_KEYS.forEach((hallKey, h) => {
+    // The halls start their round of films two apart, so the same film isn't on twice at once.
+    let next = h * 2;
+    let start = 10 * 60 + 45 + 5 * Math.floor(rng() * 10);
+    while (start <= LAST_START) {
+      const movie = order[next++ % order.length]!;
+      const time = `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(start % 60).padStart(2, '0')}`;
+      shows.push({ id: showtimeId(movie.id, date, hallKey, time), movieId: movie.id, date, time, hallKey });
+      start = Math.ceil((start + movie.runtime + TURNAROUND) / 5) * 5;
+    }
   });
+  if (programs.size >= 100) programs.clear();
+  programs.set(date, shows);
+  return shows;
+}
+
+/** A movie's showtimes on one date. */
+export function showtimesFor(movieId: string, date: string): Showtime[] {
+  return program(date).filter((s) => s.movieId === movieId);
 }
 
 /** Reads a showtime id back. Any date parses, so an old shared link still opens. */
@@ -66,30 +98,6 @@ export function findShowtime(id: string): (Showtime & { movie: Movie }) | undefi
   const movie = findMovie(movieId);
   if (!movie || !(hallKey in hallsByKey)) return undefined;
   return { id, movieId, date, time: `${hh}:${mm}`, hallKey: hallKey as HallKey, movie };
-}
-
-const hallCache = new Map<string, Hall>();
-
-/**
- * The hall for one showtime: the same layout, with its own bookings (some
- * shows are busier than others). Seats booked in this browser are added on top.
- */
-export function hallForShowtime(showtime: Showtime, bookedHere: readonly string[] = []): Hall {
-  let base = hallCache.get(showtime.id);
-  if (!base) {
-    const params = hallsByKey[showtime.hallKey];
-    const seed = hashString(showtime.id);
-    // Evenings fill up more than mornings.
-    const hour = Number(showtime.time.slice(0, 2));
-    const busy = 0.22 + (hour >= 18 ? 0.25 : 0.08) + createRng(seed)() * 0.2;
-    base = generateHall({ ...params, seed, bookedRatio: Math.min(0.7, busy) });
-    // Any date makes a valid showing, so a long-running server would otherwise keep collecting them.
-    if (hallCache.size >= 100) hallCache.clear();
-    hallCache.set(showtime.id, base);
-  }
-  if (bookedHere.length === 0) return base;
-  const booked = new Set(bookedHere);
-  return { ...base, seats: base.seats.map((s) => (booked.has(s.id) ? { ...s, status: 'booked' as const } : s)) };
 }
 
 export function freeSeats(hall: Hall): number {
@@ -148,12 +156,7 @@ export function formatLongDay(date: string): string {
   return longDayFormat.format(toDate(date));
 }
 
-/** Every movie's first showtime today in the given hall: a quick way into a hall. */
+/** A hall's first showing today: a quick way into it. */
 export function firstShowtime(hallKey: HallKey = 'stadium', now = new Date()): Showtime {
-  const [today] = upcomingDates(now, 1) as [string];
-  for (const movie of movies) {
-    const found = showtimesFor(movie.id, today).find((s) => s.hallKey === hallKey);
-    if (found) return found;
-  }
-  return showtimesFor(movies[0]!.id, today)[0]!;
+  return program(isoDate(now)).find((s) => s.hallKey === hallKey)!;
 }

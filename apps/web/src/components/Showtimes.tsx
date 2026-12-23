@@ -3,22 +3,20 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import {
+  HALL_KEYS,
   dateOf,
   formatDay,
   formatTime,
   freeSeats,
   hallFeatures,
-  hallForShowtime,
   hallTitle,
-  hallsByKey,
   showtimesFor,
   upcomingDates,
-  type HallKey,
   type Showtime,
 } from '../data/showtimes';
 import { useToday } from '../hooks';
 import { paths } from '../paths';
-import { bookedHere, useBooking } from '../state/booking';
+import { useShowing } from '../state/cinema';
 import { SeatPlan } from './SeatPlan';
 
 /** A film's showings for the next few days. Which days those are depends on where the visitor is, so the browser fills them in. */
@@ -55,9 +53,9 @@ function Days({ movieId, dates }: { movieId: string; dates: string[] }) {
 }
 
 function Halls({ movieId, date }: { movieId: string; date: string }) {
-  const bookings = useBooking((s) => s.bookings);
   const shows = showtimesFor(movieId, date);
-  const halls = Object.keys(hallsByKey) as HallKey[];
+  // A film isn't in every hall every day.
+  const halls = HALL_KEYS.filter((key) => shows.some((s) => s.hallKey === key));
 
   return (
     <ul className="mt-10">
@@ -72,7 +70,7 @@ function Halls({ movieId, date }: { movieId: string; date: string }) {
               .filter((s) => s.hallKey === key)
               .map((show) => (
                 <li key={show.id}>
-                  <Showing show={show} booked={bookedHere(bookings, show.id)} />
+                  <Showing show={show} />
                 </li>
               ))}
           </ul>
@@ -83,8 +81,8 @@ function Halls({ movieId, date }: { movieId: string; date: string }) {
 }
 
 /** One showing: its hall from above with the seats still free, and the way in. */
-function Showing({ show, booked }: { show: Showtime; booked: string[] }) {
-  const hall = hallForShowtime(show, booked);
+function Showing({ show }: { show: Showtime }) {
+  const { hall } = useShowing(show);
   const free = freeSeats(hall);
   const nearlyFull = free / hall.seats.length < 0.2;
   return (

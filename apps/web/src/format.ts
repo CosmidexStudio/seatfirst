@@ -5,6 +5,11 @@ const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD
 /** "$14.50" */
 export const formatMoney = (amount: number) => money.format(amount);
 
+const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+/** "$1,520", for sums where cents don't matter. */
+export const formatDollars = (amount: number) => dollars.format(amount);
+
 /** "1 h 58 min" */
 export function formatRuntime(minutes: number): string {
   const h = Math.floor(minutes / 60);
@@ -48,7 +53,8 @@ export function describeSeats(seats: readonly Pick<TicketSeat, 'row' | 'number'>
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-function joinList(items: string[]): string {
+/** "A, B and C" */
+export function joinList(items: string[]): string {
   if (items.length <= 1) return items[0] ?? '';
   return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
 }

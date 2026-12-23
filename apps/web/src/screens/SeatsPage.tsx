@@ -10,10 +10,12 @@ import { HallCard } from '../components/HallCard';
 import { Logo } from '../components/Logo';
 import { Picker } from '../components/Picker';
 import { hallLabels } from '../data/halls';
-import { dateOf, findShowtime, formatDay, formatTime, hallForShowtime, hallsByKey, hallTitle } from '../data/showtimes';
-import { useToday } from '../hooks';
+import { dateOf, findShowtime, formatDay, formatTime, hallsByKey, hallTitle } from '../data/showtimes';
+import { showingOf } from '../data/showing';
+import { useHydrated, useToday } from '../hooks';
 import { absoluteUrl, paths } from '../paths';
-import { bookedHere, bookingStore, useBooking } from '../state/booking';
+import { bookingStore } from '../state/booking';
+import { showingNow } from '../state/cinema';
 import { NotFoundPage } from './NotFoundPage';
 
 interface SeatsPageProps {
@@ -27,9 +29,9 @@ export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
   const showtime = useMemo(() => findShowtime(showtimeId), [showtimeId]);
   const router = useRouter();
   const today = useToday();
-  const bookings = useBooking((s) => s.bookings);
-  const booked = useMemo(() => (showtime ? bookedHere(bookings, showtime.id) : []), [bookings, showtime]);
-  const hall = useMemo(() => (showtime ? hallForShowtime(showtime, booked) : null), [showtime, booked]);
+  const hydrated = useHydrated();
+  // The hall as it was on arriving: a new one would start the picker over, seats and all.
+  const hall = useMemo(() => (showtime ? (hydrated ? showingNow(showtime) : showingOf(showtime)).hall : null), [showtime, hydrated]);
   // Coming back from checkout: the seats held for this show, with their hold.
   const [restore] = useState(() => {
     const selection = bookingStore.getState().selection;
@@ -82,7 +84,7 @@ export function SeatsPage({ showtimeId, seat }: SeatsPageProps) {
               <BackIcon />
             </Link>
             <div className="min-w-0 flex-1">
-              <h1 tabIndex={-1} className="truncate font-display text-3xl leading-none font-extrabold text-screen outline-none sm:text-3xl">
+              <h1 tabIndex={-1} className="-mb-1 truncate pb-1 font-display text-3xl leading-none font-extrabold text-screen outline-none">
                 {showtime.movie.title}
               </h1>
               <p className="truncate text-sm text-usher">

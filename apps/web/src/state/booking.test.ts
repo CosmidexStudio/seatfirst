@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Seat } from '@seatfirst/seat-picker/core';
-import { BOOKING_FEE, HOLD_MS, bookedHere, bookingReference, createBookingStore, totals } from './booking';
+import { bookingReference } from '../data/reference';
+import { BOOKING_FEE, HOLD_MS, createBookingStore, totals } from './booking';
 
 const seat = (id: string, price = 12): Seat => ({
   id,
@@ -48,7 +49,7 @@ describe('booking store', () => {
     expect(booking.total).toBeCloseTo(24 + 2 * BOOKING_FEE);
     expect(booking.reference).toMatch(/^SF-[A-Z2-9]{6}$/);
     expect(store.getState().selection).toBeNull();
-    expect(bookedHere(store.getState().bookings, 'show-1')).toEqual(['A1', 'A2']);
+    expect(store.getState().bookings[booking.reference]!.seats.map((s) => s.id)).toEqual(['A1', 'A2']);
 
     store.getState().setSelection('show-1', [seat('A3')]);
     t += HOLD_MS + 1;
@@ -61,6 +62,18 @@ describe('booking store', () => {
     first.getState().setSelection('show-1', [seat('A1')]);
     const again = createBookingStore(() => 1000, storage);
     expect(again.getState().selection?.seats.map((s) => s.id)).toEqual(['A1']);
+  });
+
+  it('keeps tickets for the whole browser, for a month', () => {
+    const browser = new MemoryStorage() as unknown as Storage;
+    const tab = () => new MemoryStorage() as unknown as Storage;
+    const first = createBookingStore(() => 1000, tab(), browser);
+    first.getState().setSelection('show-1', [seat('A1')]);
+    const { reference } = first.getState().pay()!;
+    const elsewhere = createBookingStore(() => 2000, tab(), browser);
+    expect(elsewhere.getState().bookings[reference]?.showtimeId).toBe('show-1');
+    expect(elsewhere.getState().selection).toBeNull();
+    expect(createBookingStore(() => 1000 + 31 * 86_400_000, tab(), browser).getState().bookings).toEqual({});
   });
 
   it('adds up prices and fees, and makes readable references', () => {

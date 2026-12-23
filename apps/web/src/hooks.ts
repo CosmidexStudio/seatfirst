@@ -16,6 +16,17 @@ export function useToday(): string | null {
   return useSyncExternalStore(never, () => isoDate(new Date()), () => null);
 }
 
+const everyFewSeconds = (onChange: () => void) => {
+  const timer = window.setInterval(onChange, 5000);
+  return () => window.clearInterval(timer);
+};
+const minuteOfDay = () => new Date().getHours() * 60 + new Date().getMinutes();
+
+/** Minutes since midnight where the visitor is, kept up to date; null in the server's first draft. */
+export function useMinuteOfDay(): number | null {
+  return useSyncExternalStore<number | null>(everyFewSeconds, minuteOfDay, () => null);
+}
+
 /** Milliseconds left until `until`, updated every second; null with no deadline. */
 export function useCountdown(until: number | null | undefined): number | null {
   const [now, setNow] = useState(() => Date.now());

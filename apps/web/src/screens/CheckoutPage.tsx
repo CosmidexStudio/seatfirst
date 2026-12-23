@@ -129,8 +129,8 @@ function OrderSummary({ selection, left, onPaid }: { selection: Selection; left:
             </Link>
           </div>
           <p className="mt-6 text-sm leading-relaxed text-usher">
-            This is a demo: nothing is charged, and no card details are asked for. Your seats are booked in this browser
-            tab only.
+            This is a demo: nothing is charged, and no card details are asked for. Your seats are booked in this
+            browser only.
           </p>
         </section>
       </div>

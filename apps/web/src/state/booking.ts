@@ -1,6 +1,7 @@
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { Seat } from '@seatfirst/seat-picker/core';
+import { bookingReference } from '../data/reference';
 
 /** How long chosen seats are held (mock), matching the seat picker's own hold. */
 export const HOLD_MS = 10 * 60 * 1000;
@@ -34,7 +35,10 @@ interface BookingState {
   pay(): Booking | null;
 }
 
-const STORAGE_KEY = 'seatfirst:booking';
+const SELECTION_KEY = 'seatfirst:booking';
+const BOOKINGS_KEY = 'seatfirst:bookings';
+/** Tickets are forgotten after this long. */
+const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 
 export function totals(seats: readonly TicketSeat[]) {
   const subtotal = seats.reduce((sum, s) => sum + s.price, 0);
@@ -42,19 +46,16 @@ export function totals(seats: readonly TicketSeat[]) {
   return { subtotal, fees, total: subtotal + fees };
 }
 
-/** "SF-7KQ2MF": no 0/O or 1/I, so it reads well aloud. */
-export function bookingReference(random: () => number = Math.random): string {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  let code = '';
-  for (let i = 0; i < 6; i++) code += alphabet[Math.floor(random() * alphabet.length)];
-  return `SF-${code}`;
-}
-
 /**
- * The demo's checkout state. Kept in sessionStorage, so a refresh mid-checkout
- * (or opening a ticket again) works, and nothing outlives the tab.
+ * The demo's checkout state. The seats being chosen are the tab's own (sessionStorage), so a refresh
+ * mid-checkout works. Tickets are the browser's (localStorage), so the cinema's side sees them, in
+ * another window too.
  */
-export function createBookingStore(now: () => number = Date.now, storage: Storage | undefined = safeSessionStorage()) {
+export function createBookingStore(
+  now: () => number = Date.now,
+  tab: Storage | undefined = safeStorage('sessionStorage'),
+  browser: Storage | undefined = safeStorage('localStorage'),
+) {
   const store = createStore<BookingState>()((set, get) => ({
     selection: null,
     bookings: {},
@@ -102,11 +103,12 @@ export function createBookingStore(now: () => number = Date.now, storage: Storag
 
   // Added after the store starts empty: React's first draw then matches the server's, which has
   // no storage to read, and what's saved shows right after.
-  store.setState(read(storage));
+  store.setState({ selection: readSelection(tab), bookings: readBookings(browser, now()) });
 
-  store.subscribe(({ selection, bookings }) => {
+  store.subscribe(({ selection, bookings }, before) => {
     try {
-      storage?.setItem(STORAGE_KEY, JSON.stringify({ selection, bookings }));
+      if (selection !== before.selection) tab?.setItem(SELECTION_KEY, JSON.stringify({ selection }));
+      if (bookings !== before.bookings) browser?.setItem(BOOKINGS_KEY, JSON.stringify(bookings));
     } catch {
       // Storage full or blocked: the demo keeps working for this page view.
     }
@@ -114,36 +116,40 @@ export function createBookingStore(now: () => number = Date.now, storage: Storag
   return store;
 }
 
-function safeSessionStorage(): Storage | undefined {
+function safeStorage(kind: 'sessionStorage' | 'localStorage'): Storage | undefined {
   try {
-    return typeof window === 'undefined' ? undefined : window.sessionStorage;
+    return typeof window === 'undefined' ? undefined : window[kind];
   } catch {
     return undefined;
   }
 }
 
-function read(storage: Storage | undefined): Pick<BookingState, 'selection' | 'bookings'> {
+function readSelection(storage: Storage | undefined): Selection | null {
   try {
-    const raw = storage?.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as Partial<Pick<BookingState, 'selection' | 'bookings'>>;
-      return { selection: parsed.selection ?? null, bookings: parsed.bookings ?? {} };
-    }
+    return (JSON.parse(storage?.getItem(SELECTION_KEY) ?? '{}') as { selection?: Selection | null }).selection ?? null;
   } catch {
-    // Unreadable: start fresh.
+    return null;
   }
-  return { selection: null, bookings: {} };
+}
+
+function readBookings(storage: Storage | undefined, now: number): Record<string, Booking> {
+  try {
+    const all = JSON.parse(storage?.getItem(BOOKINGS_KEY) ?? '{}') as Record<string, Booking>;
+    return Object.fromEntries(Object.entries(all).filter(([, b]) => now - b.bookedAt < KEEP_MS));
+  } catch {
+    return {};
+  }
 }
 
 export const bookingStore = createBookingStore();
 
-export function useBooking<T>(selector: (state: BookingState) => T): T {
-  return useStore(bookingStore, selector);
+// A ticket bought in one window shows in the others.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === BOOKINGS_KEY) bookingStore.setState({ bookings: readBookings(safeStorage('localStorage'), Date.now()) });
+  });
 }
 
-/** Seats booked in this browser for one showtime. */
-export function bookedHere(bookings: Record<string, Booking>, showtimeId: string): string[] {
-  return Object.values(bookings)
-    .filter((b) => b.showtimeId === showtimeId)
-    .flatMap((b) => b.seats.map((s) => s.id));
+export function useBooking<T>(selector: (state: BookingState) => T): T {
+  return useStore(bookingStore, selector);
 }

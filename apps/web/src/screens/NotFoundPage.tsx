@@ -11,7 +11,7 @@ const TEXT = {
   hall: { title: 'This hall isn’t saved here', body: 'Imported halls are kept only in the browser they were saved in.' },
   ticket: {
     title: 'This ticket isn’t in this browser',
-    body: 'Tickets in this demo are kept only in the browser tab they were booked in.',
+    body: 'Tickets in this demo are kept only in the browser they were booked in.',
   },
 };
 
