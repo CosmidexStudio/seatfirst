@@ -33,6 +33,11 @@ describe('a walk along a path', () => {
     expect(walk.stops).toEqual([0, 4, 8.3]);
   });
 
+  it('never walks backwards to do so', () => {
+    const short = [legs[0]!, { ...legs[1]!, until: 9.4 }, legs[2]!];
+    expect(createWalk({ path, legs: short }).stops[2]).toBeCloseTo(9.7);
+  });
+
   it('never takes long', () => {
     expect(walkTime(0.5)).toBe(1.1);
     expect(walkTime(-40)).toBe(5);

@@ -173,6 +173,20 @@ html:has([data-waiting='true']) {
   }
 }
 
+/* The way to a seat on the home page's plan, drawn from the door. */
+@media (prefers-reduced-motion: no-preference) {
+  .way-line {
+    stroke-dasharray: 1;
+    animation: way-line 1.5s cubic-bezier(0.4, 0, 0.3, 1) backwards;
+  }
+}
+
+@keyframes way-line {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
 /* The arrow that says a page moves. */
 @keyframes move-on {
   0%,

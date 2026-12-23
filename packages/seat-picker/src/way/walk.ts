@@ -42,8 +42,11 @@ export function createWalk({ path, legs }: Pick<Way, 'path' | 'legs'>): Walk {
     }
     return [sum[0] / (n + 1), sum[1] / (n + 1), sum[2] / (n + 1)];
   };
-  return { length, at, stops: legs.map((l) => (l.kind === 'row' ? Math.max(0, length - STAND_BACK) : l.until)) };
+  return { length, at, stops: legs.map((l, i) => (l.kind === 'row' ? standAt(length, legs[i - 1]?.until ?? 0) : l.until)) };
 }
+
+/** Back from the seats, but never back out of the row. */
+const standAt = (length: number, rowStart: number) => Math.max(length - STAND_BACK, (rowStart + length) / 2);
 
 /** Seconds a stretch takes: an easy stroll, but never a long wait. */
 export const walkTime = (meters: number) => Math.min(5, Math.max(1.1, Math.abs(meters) / 2.4));

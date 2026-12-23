@@ -36,6 +36,8 @@ export interface HallWalkProps {
   trail?: string;
   /** The first complete picture is on screen. */
   onReady?: () => void;
+  /** You have got to where the step ends. Without motion you are there at once, and this isn't called. */
+  onArrive?: () => void;
   className?: string;
 }
 
@@ -46,7 +48,7 @@ const EYES = 1.6;
 const LOOK = { ahead: 2.2, height: 1.15 };
 
 /** The hall as you walk it, from the door along a trail on the floor to your seat. Draws only while you move. */
-export function HallWalk({ hall, way, step, lit, sitIn, screenTitle, trail = '#f6c453', onReady, className }: HallWalkProps) {
+export function HallWalk({ hall, way, step, lit, sitIn, screenTitle, trail = '#f6c453', onReady, onArrive, className }: HallWalkProps) {
   const palette = PALETTES.dark;
   const data = useMemo(() => buildHallData(hall, palette, 'USD', screenTitle), [hall, palette, screenTitle]);
   const [store] = useState(() => createPickerStore(1));
@@ -78,7 +80,7 @@ export function HallWalk({ hall, way, step, lit, sitIn, screenTitle, trail = '#f
           >
             <color attach="background" args={[palette.background]} />
             <fog attach="fog" args={[palette.fog, hall.room.depth * 1.5, hall.room.depth * 4]} />
-            <Walker walk={walk} step={step} seats={lit} sitIn={sitIn} reducedMotion={reducedMotion} onReady={onReady} onSlow={() => setDetail((d) => Math.min(d + 1, DETAIL_STEPS.length - 1))} />
+            <Walker walk={walk} step={step} seats={lit} sitIn={sitIn} reducedMotion={reducedMotion} onReady={onReady} onArrive={onArrive} onSlow={() => setDetail((d) => Math.min(d + 1, DETAIL_STEPS.length - 1))} />
             <HallScene hall={hall} palette={palette} />
             <Trail walk={walk} color={trail} />
             <ShowScene show={show} />
@@ -109,7 +111,7 @@ function Trail({ walk, color }: { walk: Walk; color: string }) {
   );
 }
 
-interface WalkerProps extends Pick<HallWalkProps, 'step' | 'sitIn' | 'onReady'> {
+interface WalkerProps extends Pick<HallWalkProps, 'step' | 'sitIn' | 'onReady' | 'onArrive'> {
   walk: Walk;
   seats: readonly string[];
   reducedMotion: boolean;
@@ -119,7 +121,7 @@ interface WalkerProps extends Pick<HallWalkProps, 'step' | 'sitIn' | 'onReady'> 
 const ease = (t: number) => t * t * (3 - 2 * t);
 
 /** The camera at eye height, walking to where the step ends and then sitting down. */
-function Walker({ walk, step, seats, sitIn, reducedMotion, onReady, onSlow }: WalkerProps) {
+function Walker({ walk, step, seats, sitIn, reducedMotion, onReady, onArrive, onSlow }: WalkerProps) {
   const { hall, seatById } = useHallData();
   const invalidate = useThree((s) => s.invalidate);
   const aspect = useThree((s) => s.size.width / Math.max(1, s.size.height));
@@ -161,9 +163,11 @@ function Walker({ walk, step, seats, sitIn, reducedMotion, onReady, onSlow }: Wa
   }, [step, walk, reducedMotion, invalidate]);
 
   const ready = useRef(onReady);
+  const arrived = useRef(onArrive);
   useEffect(() => {
     ready.current = onReady;
-  }, [onReady]);
+    arrived.current = onArrive;
+  }, [onReady, onArrive]);
 
   const frames = useRef(0);
   const pace = useRef(createPaceWatch());
@@ -178,7 +182,10 @@ function Walker({ walk, step, seats, sitIn, reducedMotion, onReady, onSlow }: Wa
       const t = ease(l.t);
       s.current = l.fromS + (l.toS - l.fromS) * t;
       sat.current = l.fromSat + (l.toSat - l.fromSat) * t;
-      if (l.t >= 1) leg.current = null;
+      if (l.t >= 1) {
+        leg.current = null;
+        arrived.current?.();
+      }
       moving = true;
     }
 

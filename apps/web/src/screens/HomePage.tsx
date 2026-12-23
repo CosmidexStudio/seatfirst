@@ -4,6 +4,7 @@ import { CodeSample } from '../home/CodeSample';
 import { FilmWall } from '../home/FilmWall';
 import { HallStage } from '../home/HallStage';
 import { TwoSeats } from '../home/TwoSeats';
+import { WayThere } from '../home/WayThere';
 
 const KEEPS = [
   ['No surprises', 'If a pillar or a railing hides part of the screen, the seat says so before anyone pays.'],
@@ -31,6 +32,18 @@ export function HomePage() {
             </p>
           </div>
           <TwoSeats />
+        </section>
+
+        <section aria-labelledby="way-title" className="pt-28 md:pt-44">
+          <div className="mx-auto w-full max-w-[96rem] px-5 pb-10 sm:px-10 md:pb-14">
+            <h2 id="way-title" className="title">
+              Found in the dark
+            </h2>
+            <p className="mt-7 max-w-xl text-lg leading-snug font-medium text-usher sm:text-[1.375rem]">
+              Their ticket shows the way, from your door to their seat. Pick a seat on the plan, then walk there.
+            </p>
+          </div>
+          <WayThere />
         </section>
 
         <section aria-labelledby="embed-title" className="mx-auto w-full max-w-[96rem] px-5 py-28 sm:px-10 md:py-44">

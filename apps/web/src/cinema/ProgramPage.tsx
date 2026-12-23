@@ -381,6 +381,9 @@ function OnYourSite() {
           <p className="mt-5 max-w-[48ch] text-lg leading-relaxed text-usher">
             One component goes on the seat page you already have. It shows your hall, and hands the seats people choose to your own checkout.
           </p>
+          <p className="mt-4 max-w-[48ch] text-lg leading-relaxed text-usher">
+            On the night, Find my seat on their ticket leads people from your door to their row. Say which door that is when you set up a hall’s room.
+          </p>
           {closed && (
             <button
               type="button"
